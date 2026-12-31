@@ -22,7 +22,10 @@ def validate(fmt, installed=False):
         root = Path(folder)
         if fmt == 'arch':
             package = OUT / 'Pixnix-linux-x64.pkg.tar.zst'
-            assert run('pacman', '-Qp', package) == f'pixnix {VERSION}'
+            # Even -Qp initializes libalpm. Ubuntu runners have no writable system database.
+            db = root / 'pacman-db'
+            db.mkdir()
+            assert run('pacman', '--dbpath', db, '-Qp', package) == f'pixnix {VERSION}'
             run('zstd', '-tq', package)
             meta = run('bsdtar', '-xOf', package, '.PKGINFO')
             assert 'arch = x86_64' in meta and 'depend = gtk3' in meta
