@@ -1,0 +1,28 @@
+.metaMatch { min-width:0; overflow-wrap:anywhere; scroll-margin-top:66px; }
+.metaMatch > button { padding:3px 0; }
+.metaMatch > button[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
+.metaMatch > small { margin-left:10px; font-size:12px; color:var(--green); }
+.matchArea { border:1px solid var(--line); padding:12px 14px; border-radius:10px; font-size:13px; color:var(--text); }
+.matchArea p { margin:8px 0; }
+.matchArea p:first-child { margin-top:0; }
+.matchArea small { font-size:12px; color:var(--muted); }
+.matchArea button { white-space:normal; }
+.matchRank { margin:12px 0 6px; border-top:1px solid var(--line); padding-top:12px; }
+.matchConfirm { background:var(--sidebar); padding:12px; border-radius:8px; }
+.matchConfirm pre { max-height:32dvh; white-space:pre-wrap; font-size:12px; overflow-wrap:anywhere; }
+.matchDiff { margin:10px 0; }
+.matchDiff > * { display:grid; grid-template-columns:114px minmax(0,1fr) minmax(0,1fr); gap:12px; border-top:1px solid var(--line); padding:9px 0; }
+.matchDiff label { cursor:pointer; font-size:14px; }
+.matchDiff label > span:first-child { display:flex; align-items:flex-start; gap:6px; }
+.matchDiff input { flex:none; }
+.matchDiff label > span:nth-child(2) { color:var(--text); }
+.matchDiff label:hover { background:var(--hover); }
+.matchDiff label:has(:checked) { background:var(--soft); }
+.matchDiff strong { color:var(--ink); font-weight:600; }
+@media(max-width:600px) {
+  .matchArea { padding:9px; }
+  .matchArea button { min-height:44px; }
+  .matchDiff > * { grid-template-columns:1fr 1fr; gap:6px; min-height:44px; }
+  .matchDiff > * > :first-child { grid-column:1/-1; }
+  .matchDiff > div > :first-child { display:none; }
+}

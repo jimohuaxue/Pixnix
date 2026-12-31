@@ -1,0 +1,134 @@
+.readingArea {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.figureLabels {
+  border-top: 1px solid var(--line);
+  padding: 0 14px;
+}
+.figureLabels summary {
+  cursor: pointer;
+  padding: 9px 0;
+  font-size: 12px;
+  color: var(--link);
+}
+.figureLabels .paperblock, .comparing .paperblock {
+  box-shadow: none;
+  border-radius: 0;
+  margin: 0;
+  border: none;
+  border-bottom: 1px solid var(--line);
+}
+.figureLabels .bar, .comparing .bar {
+  border: none;
+  background: transparent;
+  height: 27px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+.figureLabels .bar .paired, .comparing .bar .paired { display: none; }
+.figureLabels .pair > .col, .comparing .pair > .col {
+  padding: 4px 16px 10px;
+  line-height: 1.65;
+}
+.comparing .pages { padding: 8px 12px 30px; }
+.comparing .heading { margin: 12px 0 6px; }
+.comparing .heading .en { font-size: calc(var(--sz) * 1.13); }
+.comparing .heading .zh { font-size: var(--sz); }
+.comparing .untranslated, .figureLabels .untranslated { min-height: 0; gap: 3px; }
+.comparing .paperblock.figure { position: relative; background: var(--soft); }
+.comparing .paperblock.figure .bar { padding-right: 115px; }
+.comparing .figureLink { position: absolute; top: 0; right: 6px; min-height: 26px; padding: 2px 8px; font-size: 12px; }
+.comparing .paperblock.figure .pair > .col { background: transparent; }
+.comparing .paperblock.figure .pair > .col + .col { border-color: var(--line); }
+.comparing .viewport .pages { padding-bottom: max(40px, 35dvh); }
+.reader .paperblock.figure > button.figure { padding: 12px 16px 6px; border-bottom: none; }
+.reader .paperblock.figure > .pair > .col { padding-block: 8px 12px; line-height: 1.65; }
+.pdfModes.row {
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.pdfModes button {
+  padding: 4px 8px;
+  min-height: 30px;
+  gap: 3px;
+}
+.pdfModes button + button {
+  border-left: 1px solid var(--line);
+  border-radius: 0 7px 7px 0;
+}
+.pdfModes svg.lucide { width: 14px; }
+.pdfDrawer {
+  flex: none;
+  height: clamp(min(100px, 45%), var(--pane-pdf, 46%), max(45%, 100% - 125px));
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.pdfControls.row {
+  flex: none;
+  padding: 4px 15px;
+  gap: 3px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.pdfControls b { padding: 0 10px; color: var(--headline); }
+.pdfControls button, .pdfControls .button, .pdfControls select {
+  min-height: 30px;
+  padding: 4px 7px;
+  font-size: 12px;
+}
+.pdfControls .pdfZoom { min-width: 50px; }
+.pdfSheet {
+  flex: 1;
+  background: var(--stage);
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+.pdfSheet img {
+  display: block;
+  margin: auto;
+  background: white;
+  box-shadow: var(--shadow);
+}
+.pdfFailure { justify-content: center; height: 100%; }
+.pdfDrawer .split-pdf {
+  position: absolute;
+  inset: auto 0 -5px;
+  height: 12px;
+  width: auto;
+  margin: 0;
+  cursor: row-resize;
+}
+.split-pdf::before { width: 100%; height: 2px; top: 50%; }
+.split-pdf::after, .split-pdf:is(:hover,:focus-visible,.resizing)::after {
+  width: 52px;
+  height: 4px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+@media (max-width: 1100px) {
+  .pdfModes button { padding-inline: 6px; }
+  .reader .tools:has(.pdfModes) { gap: 4px; }
+}
+@media (max-width: 760px) {
+  .pdfControls b { display: none; }
+  .pdfControls.row { padding: 2px 4px; gap: 0; }
+  .pdfModes button { font-size: 12px; padding-inline: 5px; }
+  .reader .tools:has(.pdfModes) .modes button { padding-inline: 5px; }
+}
+@media (max-width: 410px) {
+  .pdfControls span { display: none; }
+  .pdfControls button:has(> svg:only-child) { padding: 5px; }
+  .reader .tools:has(.pdfModes) { gap: 1px; padding-inline: 2px; }
+  .reader .tools:has(.pdfModes) .modes { gap: 0; }
+}
+@media (max-width: 360px) {
+  .reader .tools:has(.pdfModes) .modes button { padding-inline: 3px !important; }
+  .pdfModes button { padding-inline: 3px; }
+}

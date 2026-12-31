@@ -1,0 +1,52 @@
+dialog.wide:has(.researchDesk) { width: min(1120px, 94vw); }
+.researchDesk { font-size: 14px; line-height: 1.55; color: var(--text); overflow-wrap: anywhere; }
+.researchDesk :is(h3, b, strong) { color: var(--ink); }
+.researchDesk :is(input, textarea, select, section, aside) { min-width: 0; max-width: 100%; }
+.researchDesk input.grow { flex-basis: 160px; }
+.researchDesk a { color: var(--link); text-decoration: none; }
+.researchDesk a:hover { text-decoration: underline; }
+.researchDesk summary { cursor: pointer; padding: 8px 0; color: var(--link); }
+.researchDesk p { margin: 10px 0; }
+.researchDesk textarea { resize: vertical; width: 100%; line-height: 1.65; margin: 8px 0; }
+.researchDesk blockquote { margin: 8px 0; user-select: text; font: 15px/1.55 var(--serif); color: var(--ink); white-space: pre-wrap; }
+.studyToolbar { justify-content: space-between; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.studyToolbar select, .researchDesk select[aria-label="中心文献"] { max-width: min(100%, 310px); }
+.studySplit, .studyNotes { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; }
+.studyResults { max-height: 52dvh; }
+.studyResults > details { padding: 2px 10px; margin-bottom: 12px; background: var(--bg); border-radius: 8px; }
+.studyHit, .studyRef, .studyDiff, .studyEdge { padding: 12px 0; border-top: 1px solid var(--line); }
+.studyHit label { align-items: flex-start; cursor: pointer; }
+.studyHit input { flex: none; margin-top: 4px; }
+.studyCompose, .studyInfo, .studyNode { background: var(--sidebar); padding: 15px; border-radius: 10px; align-self: start; }
+.studyCompose .field { margin-top: 18px; }
+.studySources { max-height: 27dvh; font-size: 13px; }
+.studySources a { min-width: 0; padding-block: 5px; }
+.studySources button { min-width: 36px; min-height: 36px; font-size: 18px; }
+.studyConfirm .scroll { max-height: 44dvh; margin: 12px 0; }
+.studyNotes { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+.studyNotes aside .scroll { max-height: 53dvh; padding-top: 8px; }
+.studyNotes aside :is(button, input) { width: 100%; }
+.studyNotes aside button { display: block; text-align: left; white-space: normal; padding: 10px; }
+.studyNotes aside small { display: block; margin-top: 4px; }
+.studyNotes aside button.active, .studyInfo { background: var(--soft); color: var(--link); }
+.studyRef { margin-top: 12px; }
+.researchNetwork { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: center; margin-top: 18px; }
+.researchNetwork > span { font-size: 26px; color: var(--link); }
+.studyNode { align-self: center; background: var(--soft); }
+.studyNode strong { display: block; margin-top: 6px; }
+.researchBranch { max-height: 48dvh; overflow: auto; min-width: 0; }
+.studyEdge button { white-space: normal; text-align: left; padding: 0; }
+.studyEdge details { font-size: 12px; }
+.studyDiff a { padding: 10px 0; }
+.studyDiff a b { flex: none; }
+@media (max-width: 760px) {
+  .studySplit, .studyNotes, .researchNetwork { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .researchNetwork > span { transform: rotate(90deg); justify-self: center; }
+  .studyToolbar .seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .studyNotes aside .scroll { max-height: 20dvh; }
+  .studyResults, .researchBranch { max-height: 38dvh; }
+  .researchDesk :is(button, summary, select, label, input:not([type=checkbox])) { min-height: 44px; }
+  .studyCompose { padding: 10px; }
+  .studySources button { min-width: 44px; }
+  .researchDesk { padding-bottom: 12px; }
+}

@@ -1,0 +1,84 @@
+dialog.wide:has(.researchDesk > div:not([hidden]) > .atlas) { width:min(1540px,97vw); max-width:97vw; max-height:96dvh; }
+dialog:has(div:not([hidden]) > .atlas) .sheet { padding:0 18px 14px; }
+dialog:has(div:not([hidden]) > .atlas) .modalhead { padding-block:12px; }
+.researchDesk:has(div:not([hidden]) > .atlas) .studyToolbar { margin:0; padding-bottom:10px; }
+.atlas { --cited:var(--link); --joint:light-dark(#ad5c13,#f9ba75); --related:var(--green); }
+.atlas [data-kind=cite] { --edge:var(--cited); }
+.atlas [data-kind=together] { --edge:var(--joint); }
+.atlas [data-kind=topic] { --edge:var(--related); }
+.atlasControls { gap:8px; margin:10px 0; }
+.atlasFind { position:relative; flex:1 1 200px; max-width:340px; }
+.atlasFind > svg { position:absolute; left:10px; color:var(--muted); }
+.atlasFind input { width:100%; padding-left:34px; }
+.atlasResults { position:absolute; top:100%; left:0; background:var(--layer); z-index:4; box-shadow:var(--shadow); border-radius:8px; padding:6px; max-height:36dvh; width:100%; }
+.atlasResults button { width:100%; text-align:left; white-space:normal; justify-content:flex-start; }
+.atlasKinds button { font-size:12px; }
+.atlasKinds button[aria-pressed=false] { opacity:.55; text-decoration:line-through; }
+.atlas i { display:inline-block; width:18px; flex:none; border-top:2px solid var(--edge); }
+.atlas [data-kind=topic] i { border-top-style:dashed; }
+.atlas [data-kind=together] i { border-top-style:dotted; }
+.atlasMain { display:grid; grid-template-columns:minmax(0,1fr) minmax(310px,26%); height:clamp(410px,calc(95dvh - 193px),980px); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.atlasSpace { display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--paper); }
+.atlasFrame { flex:1; position:relative; min-height:0; background:radial-gradient(circle,var(--line) .75px,transparent 1px) 0 0/20px 20px; }
+.atlasBoard { width:100%; height:100%; position:absolute; inset:0; touch-action:none; user-select:none; cursor:grab; }
+.atlasBoard:active { cursor:grabbing; }
+.atlasStroke { stroke:var(--edge); stroke-width:1.4; opacity:.48; pointer-events:none; }
+.atlasEdge[data-kind=together] .atlasStroke { stroke-dasharray:2 3; stroke-width:1.65; }
+.atlasEdge[data-kind=topic] .atlasStroke { stroke-dasharray:6 4; }
+.atlasEdge.hot .atlasStroke { opacity:.7; }
+.atlasEdge:is(:hover,.onPath,.chosen) .atlasStroke { stroke-width:2.8; opacity:1; }
+.atlasBoard:has(.chosen,.onPath,.atlasNode:hover) .atlasEdge:not(.hot,.onPath,:hover) { opacity:.28; }
+.atlasHit { stroke:transparent; stroke-width:12; cursor:pointer; }
+.atlasNode { cursor:pointer; outline:none; }
+.atlasNode .disc { stroke:var(--link); stroke-width:1.7; fill:var(--layer); }
+.atlasNode.full .disc { fill:var(--link); stroke:var(--paper); }
+.atlasNode .halo { fill:transparent; stroke:none; }
+.atlasNode:is(.picked,:hover,:focus-visible) .halo { fill:var(--soft); stroke:var(--brand); stroke-width:1.5; }
+.atlasNode:focus-visible .halo { stroke:var(--ink); }
+.atlasNode text { fill:var(--text); font-size:12px; font-weight:550; stroke:var(--paper); stroke-width:4px; paint-order:stroke; }
+.atlasNode.picked text { font-size:14px; fill:var(--link); font-weight:750; }
+.atlasZoom { position:absolute; bottom:12px; right:12px; background:var(--layer); border:1px solid var(--line); border-radius:9px; box-shadow:var(--lift); gap:0; }
+.atlasTip { position:absolute; top:8px; left:10px; max-width:calc(100% - 20px); color:var(--ink); background:var(--layer); padding:6px 10px; font-size:13px; border-radius:6px; box-shadow:var(--lift); pointer-events:none; }
+.atlasLegend { color:var(--muted); border-top:1px solid var(--line); padding:10px 14px; font-size:12px; justify-content:space-between; }
+.atlasInspector { background:var(--sidebar); padding:18px; border-left:1px solid var(--line); font-size:13px; min-height:0; }
+.atlasInspector small { color:var(--muted); font-size:12px; }
+.atlasInspector h3 { line-height:1.4; font-size:18px; margin:10px 0; }
+.atlasInspector h4 { color:var(--ink); font-size:14px; margin:0 0 8px; }
+.atlasInspector section { border-top:1px solid var(--line); padding-top:14px; margin-top:14px; }
+.atlasInspector select { width:100%; text-overflow:ellipsis; }
+.atlasLinks { margin:10px 0; }
+.atlasInspector .atlasTitle { display:block; color:var(--ink); padding:4px 0; white-space:normal; text-align:left; line-height:1.45; }
+.atlasInspector .atlasTitle:hover { color:var(--link); background:none; text-decoration:underline; }
+.atlasPair .atlasTitle { font-size:16px; font-weight:700; }
+.atlasNeighbor { padding:6px 0; }
+.atlasNeighbor + .atlasNeighbor { border-top:1px solid var(--line); }
+.atlasInspector .atlasWhy { color:var(--edge); font-size:12px; padding:0; min-height:28px; }
+.atlasWhy svg.lucide { width:14px; }
+.atlasRag textarea { font-size:13px; }
+.atlasPassage { border-top:1px solid var(--line); padding:12px 0; }
+.atlasPassage label { display:flex; align-items:flex-start; gap:7px; font-weight:650; cursor:pointer; }
+.atlasPassage input { flex:none; }
+.atlasPassage blockquote { font-size:14px; }
+.atlasSend { display:flex; align-items:center; gap:10px; position:sticky; bottom:-14px; background:var(--sidebar); padding:10px 0; }
+@media (max-width:850px) {
+  dialog:has(div:not([hidden]) > .atlas) .sheet { padding-inline:10px; }
+  .atlasMain { grid-template-columns:100%; height:auto; }
+  .atlasSpace { height:clamp(320px,52dvh,540px); }
+  .atlasInspector { border-left:none; border-top:1px solid var(--line); max-height:60dvh; padding:14px; }
+  .atlasFind { max-width:none; }
+  .atlasLegend span:last-child { display:none; }
+  .atlasControls .grow { display:none; }
+  .atlasKinds { order:2; justify-content:space-between; width:100%; gap:0; }
+  .atlasKinds button { padding-inline:3px; gap:4px; }
+  .atlasKinds i { width:12px; }
+  .atlasZoom button { min-width:44px; }
+  .atlasInspector .atlasWhy { min-height:44px; }
+}
+@media (max-width:760px) {
+  .researchDesk:has(div:not([hidden]) > .atlas) .studyToolbar .seg { display:flex; overflow-x:auto; }
+  .researchDesk:has(div:not([hidden]) > .atlas) .studyToolbar select { width:100%; max-width:none; }
+  .atlasControls { gap:3px; }
+  .atlasFind { flex-basis:125px; }
+  .atlasFind input { font-size:12px; }
+  .atlasControls .seg button { padding-inline:7px; }
+}

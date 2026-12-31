@@ -1,0 +1,133 @@
+.readerBody, .pageColumn { display:flex; min-height:0; min-width:0; }
+.pageColumn { flex-direction:column; container-type:inline-size; }
+.pdfWorkspace .viewport { background:var(--stage); }
+.pdfWorkspace .tools { height:46px; }
+.pdfWorkspace .pagetools { background:var(--paper); border-bottom:1px solid var(--line); }
+.pagetools { flex:none; flex-wrap:wrap; gap:4px; font-variant-numeric:tabular-nums; }
+.pagetools .sep { margin:0 5px; }
+.pagetools button {font-size:12px; padding:5px 7px;}
+.pdfExternal { font-size:12px; margin-inline:6px; }
+.pdfNumber { position:relative; white-space:nowrap; cursor:pointer; }
+.pdfNumber select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.pdfNumber:focus-within { outline:2px solid var(--link); }
+.paperTone {
+  display:inline-flex; position:relative; align-items:center;
+  color:var(--text); flex:none;
+}
+.paperTone svg { position:absolute; pointer-events:none; left:8px; width:15px; }
+.paperTone select { cursor:pointer; font-size:12px; background:transparent; padding:5px 4px 5px 28px; }
+.paperTone option { color:var(--ink); background:var(--input); }
+.paperTone:focus-within { outline:2px solid var(--brand); border-radius:8px; }
+.pagetools .paperTone select { border-color:var(--line); }
+.pagetools .paperTone:hover { background:var(--hover); border-radius:8px; }
+@container (max-width: 690px) {
+  .pagetools .pdfExternal { display:none; }
+  .pagetools .paperTone { width:32px; height:32px; justify-content:center; }
+  .pagetools .paperTone svg { position:static; }
+  .pagetools .paperTone select { position:absolute; inset:0; width:100%; padding:0; opacity:0; }
+  [data-paper="night"] .pagetools .paperTone { color:var(--link); background:var(--soft); border-radius:8px; }
+}
+.pdfStack {width:max-content; min-width:100%; padding:10px 12px;}
+.originalPage {position:relative; overflow:clip; background:white; margin:0 auto 12px; box-shadow:0 1px 5px #19273822; scroll-margin-top:8px;}
+.originalPage canvas, .originalPage img {display:block;width:100%;height:100%;}
+.originalPage.drawing {cursor:crosshair;touch-action:none;user-select:none;}
+.drawing .textLayer {pointer-events:none;}
+.scroll.pdfPanning, .scroll.pdfPanning * {cursor:grabbing; user-select:none;}
+.originalPage .pdfNote {position:absolute;min-height:0;padding:0;border:0;border-radius:1px;opacity:.58;mix-blend-mode:multiply;}
+.originalPage .pdfNote:hover {outline:1px solid var(--accent);}
+.drawing .pdfNote {pointer-events:none;}
+.pdfRect {position:absolute; pointer-events:none; background:#3687dd20; outline:2px solid #2676ba; z-index:1;}
+/* PDF.js supplies the glyph dimensions and transform variables on each text run. */
+.originalPage .textLayer {
+  position:absolute;inset:0;overflow:clip;line-height:1;text-align:initial;
+  color:transparent; -webkit-text-fill-color:transparent; text-shadow:none;
+  letter-spacing:normal;word-spacing:normal;text-size-adjust:none;forced-color-adjust:none;
+  transform-origin:0 0;caret-color:CanvasText;z-index:0;
+  --scale-round-x:1px;--scale-round-y:1px;--min-font-size:1;
+  --text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));
+}
+.textLayer :is(span,br) {position:absolute; color:transparent; white-space:pre; cursor:text; transform-origin:0 0; user-select:text;}
+.textLayer span:not(.markedContent) {
+  font-size:calc(var(--text-scale-factor) * var(--font-height,0px));
+  transform:rotate(var(--rotate,0deg)) scaleX(var(--scale-x,1)) scale(calc(1 / var(--min-font-size)));
+}
+.textLayer .markedContent {display:contents;}
+/* Only the canvas paints glyphs. Keep theme selection colors and shadows off the text runs. */
+.originalPage .textLayer::selection,
+.originalPage .textLayer *::selection {
+  background-color:#418def55;
+  color:transparent !important;
+  -webkit-text-fill-color:transparent !important;
+  text-shadow:none !important;
+}
+.originalPage .textLayer br::selection { background-color:transparent; }
+.textLayer .pdfHit {background:#ffcb4670;}
+/* Only recolor the rendered page. PDF.js text, crop coordinates and exports stay original. */
+[data-paper="night"] :is(.originalPage > canvas, .originalPage > img, .pdfpage, .pdfSheet img) {
+  filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9);
+}
+[data-paper="night"] .originalPage { background:#151517; isolation:isolate; }
+[data-paper="night"] .originalPage .pdfNote { mix-blend-mode:screen; opacity:.43; }
+[data-paper="night"] .pdfRect { outline-color:#7aaaff; background:#7aaaff33; }
+[data-paper="night"] .textLayer .pdfHit { background:#ffd44855; }
+.companion:not([hidden]) {display:flex; flex-direction:column; background:var(--paper); border-left:1px solid var(--line);
+  width:clamp(310px,var(--pane-companion,clamp(330px,25vw,475px)),100% - 425px); min-width:0; flex:none;}
+.companionHead {padding:6px 12px 6px 17px; border-bottom:1px solid var(--line); color:var(--ink);}
+.companionHead > svg {width:17px; color:var(--brand);}
+.companion .transcript {padding:16px 18px 6px;}
+.companion .chatempty {padding-top:12px; gap:4px; grid-template-columns:minmax(0,1fr);}
+.companion .chatempty b {font-size:17px; font-weight:650;}
+.companion .chatempty p {margin:2px 0 10px; line-height:1.7; font-size:13px;}
+.companion .chatempty button {
+  width:100%; text-align:left; white-space:normal; justify-content:space-between;
+  color:var(--text); padding:10px 12px; border-radius:12px; background:var(--bg);
+}
+.companion .chatempty button svg { color:var(--muted); }
+.companion .chatempty button:hover { color:var(--link); background:var(--soft); }
+.companionInput {padding:9px 14px 14px;}
+.companionInput small {display:block; margin:7px 4px 0; font-size:11px;}
+.companion .scopeRow {gap:3px;}
+.companion .scopeRow select {font-size:12px; padding:5px 4px; max-width:105px; border:none; background:var(--hover); border-radius:12px;}
+.companion .scopeRow option {background:var(--input);}
+.companion .scopeRow .modelChoice {justify-content:flex-start; font-size:12px; color:var(--text); padding:4px; gap:4px;}
+.companion .scopeRow .quotechip {flex:1.5; background:var(--soft); color:var(--link); padding-left:7px; border-radius:10px;}
+.companion .composer {padding:10px;}
+.companion .composer textarea {display:block; height:auto; min-height:55px; min-width:0; max-height:min(160px,22dvh); field-sizing:content; margin-bottom:6px;}
+.companion .answer .displayFormula {display:block;overflow-x:auto;}
+.pdfTurn .answer button.tag {margin:0 3px; color:var(--link); vertical-align:baseline;}
+.sourcePages {font-size:12px; color:var(--muted);}
+.sourcePages summary {cursor:pointer; margin-bottom:5px;}
+.pdfTurn {padding-bottom:10px;}
+@media(max-width:1100px){.pdfExternal{display:none}}
+@media(max-width:950px){
+  .split-companion {display:none}
+  .pdfWorkspace .readerBody {flex-direction:column;}
+  .companion:not([hidden]) {width:100%;height:min(44dvh,440px);border-top:1px solid var(--line);}
+  .companion .transcript {padding:6px 12px; margin-bottom:0;}
+  .companionHead,.companionInput {padding:4px 10px;}
+  .companionInput small {display:none;}
+  .companion .composer textarea {min-height:30px; max-height:12dvh; margin-bottom:2px;}
+  .companion .composer {padding:4px 6px;}
+  .pdfWorkspace .pagetools {padding:3px; gap:1px;}
+  .pdfWorkspace .pagetools button {min-height:34px; padding:4px; gap:3px;}
+}
+@media(max-width:520px){
+  .pdfWorkspace .tools .link {padding-inline:5px; gap:3px;}
+  .pdfWorkspace .tools .link svg,.pagetools .sep {display:none;}
+  .pdfWorkspace .pagetools {font-size:12px;}
+  .pagetools .pdfExternal {display:none;}
+}
+/* The outline and companion are both resizable. Compact the toolbar by pane width. */
+@container (max-width: 540px) {
+  .pdfWorkspace .pagetools { gap:1px; padding:3px; font-size:12px; }
+  .pdfWorkspace .pagetools button { padding:4px; min-height:36px; min-width:32px; }
+  .pdfWorkspace .pagetools .sep, .pdfWorkspace .pagetools svg:has(+ .pdfAction) { display:none; }
+  .pdfWorkspace .pdfNumber { display:inline-flex; align-items:center; min-height:36px; white-space:pre; }
+}
+@container (max-width: 425px) {
+  .pdfWorkspace .pdfAction span { display:none; }
+}
+@container (max-width: 370px) {
+  .pdfWorkspace .pdfNumber span { display:none; }
+  .pdfWorkspace .pagetools button { min-width:29px; padding-inline:3px; }
+}

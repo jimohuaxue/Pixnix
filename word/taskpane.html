@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'; img-src 'self' data:; script-src 'self' https://officeapis.public.onecdn.static.microsoft https://appsforoffice.microsoft.com">
+  <title>Pixnix · 文献引用</title>
+  <link rel="icon" href="./icon-32.png">
+  <link rel="stylesheet" href="./taskpane.css">
+  <script src="https://officeapis.public.onecdn.static.microsoft/1/office.js"></script>
+  <script type="module" src="./taskpane.js"></script>
+</head>
+<body>
+  <header>
+    <div class="line">
+      <h1>Pixnix <span>文献引用</span></h1>
+      <button id="reload" type="button">刷新文献库</button>
+    </div>
+    <label class="style">引用样式<select id="style" disabled></select></label>
+    <div class="line options">
+      <div class="modes" role="group" aria-label="引用视图">
+        <button type="button" id="library" aria-pressed="true">文献库</button>
+        <button type="button" id="list" aria-pressed="false">列表</button>
+      </div>
+      <label title="在 Pixnix 偏好中修改，再刷新文献库"><input type="checkbox" id="includeUrl" disabled> 总是附加 URL</label>
+    </div>
+    <div class="line" id="filters">
+      <select id="collection" aria-label="按分类筛选"></select>
+      <select id="tag" aria-label="按标签筛选"></select>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+      <input id="query" type="search" placeholder="标题、作者、年份或 DOI" aria-label="搜索本机文献" autocomplete="off" spellcheck="false">
+    </label>
+    <div class="line meta">
+      <label><input type="checkbox" id="replace" disabled> 替换选中的引用</label>
+      <span id="count" aria-live="polite"></span>
+    </div>
+  </header>
+  <main aria-label="检索结果">
+    <ul id="results"></ul>
+    <p id="empty">正在读取文献…</p>
+    <button type="button" id="more" hidden>显示更多</button>
+  </main>
+  <footer>
+    <p id="status" role="status">正在连接 Word…</p>
+    <button id="refresh" type="button" disabled>插入或刷新参考文献</button>
+  </footer>
+</body>
+</html>

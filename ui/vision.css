@@ -1,0 +1,42 @@
+.visionWork {display:flex; height:100%; min-height:0;container-type:inline-size;}
+.visionPage {padding:16px;scrollbar-gutter:stable;}
+.visionSheet {position:relative;width:min(100%,1000px);margin:auto;overflow:hidden;box-shadow:var(--shadow);background:white;user-select:none;}
+.visionSheet.selectable {cursor:crosshair;}
+.visionSheet.touchCrop {touch-action:none;}
+.visionSheet .pdfpage {width:100%;pointer-events:none;}
+.visionBox {position:absolute;pointer-events:none;border:2px solid #216abe;box-shadow:0 0 0 1800px #193a5e30;background:#4592ff0a;}
+.visionPanel {width:clamp(265px,var(--pane-vision,min(46%,560px)),min(680px,100% - 310px));flex:none;overflow-wrap:anywhere;background:var(--paper);border-left:1px solid var(--line);padding:16px 18px;}
+.visionPanel h3 {font-size:16px;color:var(--accent);}
+.visionPanel p {margin:10px 0 14px;font-size:13px;line-height:1.75;color:var(--text);}
+.visionPanel small {display:block; margin:10px 0;color:var(--muted);}
+.visionPanel p.visionError,.visionPanel .tex-fallback {color:var(--danger);}
+.visionPanel .row {gap:6px;}
+.visionList, .visionDraft {margin-top:16px;border-top:1px solid var(--line);padding-top:15px;}
+.visionDraft label {font-weight:650;font-size:13px;}
+.visionDraft textarea {display:block;width:100%;height:130px;resize:vertical;min-height:70px;margin:6px 0;font:13px/1.6 var(--mono);}
+.visionSaved {margin:12px 0 16px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--sidebar);}
+.visionSaved details {margin:8px 0;font-size:12px;color:var(--muted);}
+.visionSaved summary {cursor:pointer;}
+.visionSaved pre {white-space:pre-wrap;user-select:all;}
+.pageMath {background:var(--layer);border:1px solid var(--line);border-radius:10px;margin-bottom:18px;padding:10px 18px;min-width:0;}
+.pageMath b {color:var(--accent);font-size:13px;}
+.mathResult {color:var(--ink);font-size:15px;max-width:100%;min-width:0;overflow:auto;}
+/* Keep each long equation independently scrollable. Reserve space for its tag. */
+.mathResult .formula {display:block;overflow-x:auto;scrollbar-width:thin;}
+.mathResult .katex-display {margin:.35em 0;overflow:visible;width:max-content;max-width:none;min-width:100%;padding:.55em 0;}
+.mathResult .katex-display .katex-html:has(> .katex-tag) {display:flex;align-items:baseline;}
+.mathResult .katex-html:has(> .katex-tag)::before {content:"";margin-right:auto;}
+.mathResult .katex-display .katex-html > .katex-base:has(+ .katex-tag) {margin-right:.8em;}
+.mathResult .katex-display .katex-html > .katex-tag {position:static;margin-left:auto;}
+.visionPanel .mathResult {font-size:13.5px;}
+.visionPanel .touchChoice {display:none;}
+@media (any-pointer:coarse) {.visionPanel .touchChoice{display:inline-flex;}}
+@container (max-width: 625px) {
+ .visionWork .split-vision{display:none;}
+ .visionPage {padding:6px;}
+ .visionPanel {width:100%;border-left:0;border-top:1px solid var(--line);max-height:48%;padding:10px 14px;}
+ .visionPanel p {margin:5px 0;}
+}
+.viewport:has(.visionWork){overflow:hidden;container-type:inline-size;}
+@container (max-width: 625px) {.visionWork{flex-direction:column;}}
+@media(max-width:640px){.reader .pagetools {gap:3px;font-size:12px;}.reader .pagetools a {display:none;}.reader .pagetools button {padding:5px;}}

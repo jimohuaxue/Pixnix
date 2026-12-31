@@ -1,0 +1,55 @@
+.fullSearch {
+  display: flex;
+  flex-direction: column;
+  max-height: 70dvh;
+}
+.searchControls label { position: relative; }
+.searchControls label svg {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+}
+.searchControls label input[aria-label] { padding-left: 38px; }
+.searchControls select { max-width: 38%; }
+.searchSummary { margin-block: 6px; }
+.searchSummary button { font-size: 12px; color: var(--muted); }
+.searchResults { min-height: 0; border-top: 1px solid var(--line); }
+.searchResults > p, .searchResults > .busy { padding: 24px 4px; }
+.searchHit {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 0;
+  border-bottom-color: var(--line);
+  padding: 14px 8px;
+  gap: 5px;
+  line-height: 1.55;
+  font-weight: 400;
+}
+.searchHit:focus-visible { outline-offset: -2px; }
+.searchHit strong { font-size: 14px; color: var(--ink); }
+.searchHit small, .searchHit svg { color: var(--link); }
+.searchHit mark { color: var(--ink); background: light-dark(#ffe9a2, #71521b); }
+.library .tablehead { overflow-x: auto; }
+.library .tablehead b { white-space: nowrap; flex-shrink: 0; flex-basis: auto; }
+.library .libsearch .searchExpand {
+  display: inline-flex;
+  padding: 0 4px;
+  min-height: 30px;
+  font-size: 12px;
+  color: var(--link);
+}
+@media (max-width: 620px) {
+  .searchControls { gap: 6px; }
+  .searchControls label svg { display: none; }
+  .searchControls label input[aria-label] { padding-left: 10px; font-size: 16px; }
+  .sheet:has(.fullSearch) .modalhead button { min-width: 44px; min-height: 44px; }
+  .searchHit { font-size: 14px; }
+  .searchControls select { padding-inline: 5px; }
+  .searchSummary button, .searchControls select, .searchControls input { min-height: 44px; }
+  .library .libsearch .searchExpand { min-width: 36px; }
+}

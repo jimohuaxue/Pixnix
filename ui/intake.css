@@ -1,0 +1,113 @@
+.intake {
+  max-height: calc(90dvh - 106px);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.intake .drop.compact {
+  background: var(--sidebar);
+  border-color: var(--stroke);
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding: 12px;
+  gap: 6px;
+}
+.intake .compact svg.lucide {
+  width: 18px;
+  height: 18px;
+}
+.intake .drop.over {
+  background: var(--soft);
+  border-style: solid;
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.intakeList {
+  border-block: 1px solid var(--line);
+  min-height: min(132px, 30dvh);
+  scroll-padding-block: 12px;
+}
+.intakeCover {
+  background: var(--sidebar);
+  border: 1px solid var(--line);
+  max-height: 40dvh;
+  border-radius: 6px;
+}
+.intakeCover canvas:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.intakeList article {
+  padding: 14px 5px;
+  gap: 8px;
+  font-size: 13px;
+}
+.intakeList article + article {
+  border-top: 1px solid var(--line);
+}
+.intakeList strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.intakeChoice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--sidebar);
+  border: 1px solid var(--line);
+}
+.intakeChoice.picked {
+  border-color: var(--brand);
+  background: var(--soft);
+}
+.intakeChoice b {
+  font-size: 12px;
+  margin-right: 6px;
+  text-wrap: balance;
+}
+.intakeChoice small { color: var(--text); }
+.intake summary {
+  color: var(--link);
+  cursor: pointer;
+  font-weight: 550;
+  line-height: 2;
+}
+.intake details > :not(summary) {
+  width: 100%;
+  margin-top: 6px;
+}
+.intake dl, .intake dd {
+  margin: 0;
+}
+.intake dl {
+  padding: 8px 12px;
+  background: var(--sidebar);
+  border-radius: 8px;
+}
+.intake dl > div {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+  gap: 8px;
+  padding: 3px 0;
+}
+.intake dt { color: var(--muted); }
+.intake dt label { display:flex; gap:5px; align-items:center; cursor:pointer; }
+.intake dt:has(input:not(:checked)) + dd { color:var(--muted); text-decoration:line-through; }
+.intakeFoot {
+  flex: none;
+  justify-content: flex-end;
+}
+@media (max-width: 620px) {
+  .intake { gap: 8px; }
+  .intake button, .intake summary {
+    min-height: 44px;
+  }
+  .intake summary { line-height: 44px; }
+  .intake .drop.compact span { display: none; }
+  .intakeChoice {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .intakeChoice .grow { flex-basis: 100%; }
+  .intakeChoice button { width: 100%; }
+  .intakeList .row > button:has(> svg:only-child) { min-width: 44px; }
+  .intakeFoot > small { flex-basis: 100%; }
+}

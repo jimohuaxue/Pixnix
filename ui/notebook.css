@@ -1,0 +1,138 @@
+dialog.wide:has(.notebook) {
+  width: min(1140px, 95vw);
+}
+.notebook {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+}
+.nbStatus {
+  color: var(--blue);
+  font-size: 12px;
+  flex: none;
+}
+.nbTools {
+  gap: 6px;
+}
+.nbError {
+  max-height: 16dvh;
+  overflow: auto;
+  font: 13px/1.6 var(--mono);
+}
+.nbConflict textarea {
+  display: block;
+  margin: 8px 0;
+  font-family: var(--mono);
+}
+.nbPanes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.nbPane {
+  display: flex;
+  flex-direction: column;
+  height: clamp(300px, calc(90dvh - 228px), 760px);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.nbBar {
+  min-height: 44px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.nbBar button {
+  color: var(--link);
+  font-size: 12px;
+}
+.notebook .nbSource {
+  flex: 1;
+  resize: none;
+  min-height: 0;
+  border-radius: 0;
+  border: none;
+  padding: 16px;
+  font: 14px/1.8 var(--mono);
+  tab-size: 2;
+  overflow-wrap: anywhere;
+}
+.nbSource:focus,
+.nbCanvas:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+.nbCanvas {
+  flex: 1;
+  padding: 12px;
+  background: var(--bg);
+}
+.nbCanvas p,
+.nbCanvas .busy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  color: var(--text);
+}
+.nbCanvas p {
+  flex-direction: column;
+  gap: 8px;
+}
+.nbCanvas kbd {
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+.nbCanvas img {
+  display: block;
+  width: 100%;
+  background: white;
+  box-shadow: var(--shadow);
+}
+.nbCanvas img.nbZoom {
+  width: 180%;
+}
+@media (max-width: 780px) {
+  .nbPanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nbPane {
+    height: clamp(230px, 40dvh, 470px);
+  }
+  .nbPane:has(img) {
+    height: 58dvh;
+  }
+  .nbPane:has(.nbCanvas p) {
+    height: 155px;
+  }
+  .notebook button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .nbBar {
+    min-height: 48px;
+    padding-inline: 8px;
+  }
+  .notebook .nbSource {
+    font-size: 16px;
+    padding: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .nbTools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nbTools .grow {
+    display: none;
+  }
+  .nbConflict button {
+    white-space: normal;
+  }
+}

@@ -1,0 +1,10 @@
+.jobButton {position:relative;flex:none;}
+.jobButton span {position:absolute;top:-2px;right:-3px;padding:1px 4px;border-radius:10px;background:var(--link);color:var(--paper);font-size:10px;line-height:14px;min-width:16px;}
+.jobList {white-space:normal;overflow-wrap:anywhere;text-align:left;}
+.jobRow {border-top:1px solid var(--line);padding-top:14px;font-size:14px;line-height:1.5;}
+.jobRow p {margin:7px 0;}
+.jobRow progress {display:block;width:100%;height:6px;margin:8px 0;accent-color:var(--link);}
+.jobRow small {color:var(--muted);}
+.jobActions {justify-content:flex-end;margin-top:7px;}
+.jobRow .error {margin-top:6px;}
+@media(max-width:450px){.reader .appbar:has(.jobButton) .running {display:none;}.reader .appbar:has(.jobButton) {gap:1px;justify-content:space-between;}}

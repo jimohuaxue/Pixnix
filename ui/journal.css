@@ -1,0 +1,47 @@
+.journalThumb, .journalPreview img {
+  display: block;
+  width: 64px;
+  height: 86px;
+  object-fit: contain;
+  border-radius: 3px;
+  background: var(--bg);
+  box-shadow: var(--lift);
+}
+.entry > .journalThumb { flex: none; width: 42px; height: 57px; margin-right: -5px; }
+.journalIF {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:2px 6px;
+  border-radius:5px;
+  font-size:11px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  color:var(--green);
+  background:var(--green-bg);
+  white-space:nowrap;
+  flex:none;
+}
+.journalIF > span { font-weight:500; }
+.journalCard, .journalEdit { display:flex; align-items:center; gap:14px; margin:12px 0; min-width:0; }
+.journalCard > div, .journalChoices { display:grid; justify-items:start; min-width:0; gap:6px; overflow-wrap:anywhere; }
+.journalCard b { font-size:13px; color:var(--ink); }
+.journalCard > div > :is(a, span:not(.journalIF)) { font-size:11px; color:var(--muted); }
+.journalCard > div > a:hover { color:var(--link); text-decoration:underline; }
+.journalCard > a { flex:none; cursor:zoom-in; }
+.atlasInspector .journalThumb { width:44px; height:60px; }
+.journalEdit { background:var(--sidebar); padding:12px; border-radius:10px; margin:2px 0; }
+.journalChoices { flex:1; }
+.journalChoices small { color:var(--muted); font-size:12px; }
+.journalChoices :is(label, select, input) { width:100%; max-width:100%; min-width:0; }
+.journalChoices button { font-size:12px; white-space:normal; }
+.journalChoices .row:empty { display:none; }
+.journalChoices input[type=file] { padding:4px 0; font-size:12px; border:0; background:transparent; }
+.journalChoices .journalMatch { font-size:13px; font-weight:650; }
+.journalPreview img { width:80px; height:108px; }
+@media (max-width:600px) {
+  .entry > .journalThumb { width:30px; height:42px; margin-right:0; }
+  .journalEdit { flex-wrap:wrap; }
+  .journalChoices { flex-basis:190px; }
+  .journalChoices button { min-height:44px; }
+}

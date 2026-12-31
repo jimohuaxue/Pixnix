@@ -1,0 +1,18 @@
+.editions h4 { font-size: 13px; margin: 16px 0 6px; }
+.editionRow { border-top: 1px solid var(--line); padding-block: 6px; font-size: 12px; }
+.editionRow .editionRead { justify-content: start; text-align: left; white-space: normal; padding: 5px 0; }
+.editionRead span { min-width: 0; overflow-wrap: anywhere; }
+.editionRow .link { font-size: 12px; padding: 3px; }
+.editionRow small { max-width: 100%; }
+.editionSelector {
+  margin: 6px 13px;
+  width: calc(100% - 26px);
+  min-width: 0;
+  flex-shrink: 0;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+@media (max-width: 620px) {
+  .editions :is(button, a), .editionSelector { min-height: 44px; }
+  .editions a { display: inline-flex; align-items: center; }
+}

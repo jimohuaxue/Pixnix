@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="330" viewBox="0 0 1240 330" role="img" aria-labelledby="title desc">
+  <title id="title">Pixnix</title>
+  <desc id="desc">A local-first paper library. Open pages unfold into a map of citations.</desc>
+  <defs>
+    <pattern id="dots" x="5" y="9" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.2" fill="#455971"/></pattern>
+    <path id="page" d="M0 0 Q50 -62 134 -60 L134 77 Q54 74 0 140Z"/>
+    <g id="leaf">
+      <use href="#page" transform="translate(22 9) rotate(8)" fill="#23547e" stroke="#679dc3"/>
+      <use href="#page" transform="translate(14 6) rotate(5)" fill="#417caa" stroke="#9dc8e5"/>
+      <use href="#page" transform="translate(7 3) rotate(2)" fill="#78b4dd" stroke="#b4def0"/>
+      <use href="#page" fill="#d4f2ff"/>
+    </g>
+    <g id="star"><circle r="7" fill="#0c1b2d" stroke="#93c6fd" stroke-width="3"/></g>
+    <g id="focus"><circle r="18" stroke="#6be6c4" opacity=".4" fill="none"/><circle r="10" fill="#6be6c4" stroke="#0c1b2d" stroke-width="3"/></g>
+    <clipPath id="edge"><rect width="1240" height="330" rx="20"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <rect width="1240" height="330" fill="#0c1b2d"/>
+    <rect x="540" width="700" height="330" fill="url(#dots)" opacity=".65"/>
+    <g fill="none" stroke="#638bb0" stroke-width="1.5">
+      <path d="M524 46 634 93 765 10 844 68 985 45 1107 91 1210 25 M634 93 608 229 758 310 899 263 1022 293 1157 235 1261 300 M608 229 510 306 M608 229 685 158 634 93 M985 45 1065 172 1157 235 1107 91 1065 172 1022 293 M1157 235 1270 158 1107 91 1250 82 M1157 235 1176 336 M985 45 1044 -10"/>
+      <path d="M899 263 Q1033 234 1107 91 M634 93 Q831 145 985 45 M608 229 Q831 196 1022 293" stroke-dasharray="5 6"/>
+    </g>
+    <g fill="#8fb4d3"><circle cx="524" cy="46" r="4"/><circle cx="510" cy="306" r="4"/><circle cx="765" cy="10" r="4"/><circle cx="758" cy="310" r="4"/><circle cx="1210" cy="25" r="4"/></g>
+    <use href="#star" x="634" y="93"/><use href="#star" x="985" y="45"/><use href="#star" x="1157" y="235"/><use href="#star" x="1022" y="293"/><use href="#star" x="1065" y="172"/>
+    <use href="#focus" x="608" y="229"/><use href="#focus" x="1107" y="91"/>
+    <g transform="translate(835 135) rotate(-7)">
+      <use href="#leaf" transform="scale(-1 1)"/>
+      <use href="#leaf"/>
+      <g fill="none" stroke="#467ea5" stroke-width="5" stroke-linecap="round">
+        <path d="M-108 -24Q-55 -15 -24 14 M-108 -3Q-55 6 -24 35 M-108 18Q-55 27 -24 56 M-108 39Q-88 41 -70 48"/>
+        <path d="M24 78 Q55 49 108 40 M24 98 Q43 80 62 74"/>
+      </g>
+      <path d="M0 0V140" stroke="#0c1b2d" stroke-width="5"/>
+      <path d="M27 44 64 3 100 8 128 -37" fill="none" stroke="#136d67" stroke-width="3"/>
+      <g fill="#146b67"><circle cx="27" cy="44" r="6"/><circle cx="64" cy="3" r="6"/><circle cx="100" cy="8" r="6"/><circle cx="128" cy="-37" r="6"/></g>
+    </g>
+    <path d="M958 83 Q1040 34 1107 91" stroke="#6be6c4" stroke-width="2.5" fill="none"/>
+    <g font-family="DejaVu Sans, Arial, sans-serif">
+      <text x="69" y="193" font-weight="bold" font-size="130" letter-spacing="-8" fill="#f5f9ff">Pixnix</text>
+      <path d="M78 242h32" stroke="#6be6c4" stroke-width="4"/>
+      <text x="130" y="250" font-size="23" letter-spacing=".5" fill="#c5daef">Local-first paper library</text>
+    </g>
+  </g>
+</svg>

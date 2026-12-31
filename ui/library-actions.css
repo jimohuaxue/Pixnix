@@ -1,0 +1,64 @@
+.libraryActions {
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.libraryActions [role="alert"] {
+  position: sticky;
+  top: 72px;
+  z-index: 1;
+  padding: 10px 12px;
+  background: var(--danger-bg);
+  border-radius: 10px;
+}
+.libraryActions .backToPairs { align-self: start; }
+.manageRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.manageRow b, .manageRow small { display: block; margin: 4px 0; }
+.manageRow b, .compareGrid strong { color: var(--ink); font-weight: 600; }
+.compareGrid, .compareField {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+}
+.compareField {
+  grid-column: 1 / -1;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  white-space: pre-wrap;
+}
+.compareField small { grid-column: 1 / -1; }
+.compareField div { max-height: 160px; overflow: auto; }
+.actionFoot {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  background: var(--layer);
+  padding-block: 12px;
+}
+.library .filters .intakeLink {
+  color: var(--link);
+  background: transparent;
+  margin-bottom: 6px;
+}
+.library .filters button.intakeLink svg { color: currentColor; }
+.library .filters .intakeLink:hover { background: var(--hover); }
+.library .filters { padding-block: 12px; }
+.library .filters button:not(.tag):not(dialog button):not(.treeLine button):not(.treeTitle button) {
+  padding-block: 8px;
+}
+.library .filters h4:not(.treeTitle) { margin-top: 16px; }
+.library .tablehead:has(> b) { overflow-x: auto; gap: 6px; padding-inline: 10px; scrollbar-width: thin; }
+.library .tablehead > b { flex: 1 0 max-content; white-space: nowrap; }
+.library .tablehead:has(> b) button { padding-inline: 6px; }
+.library .entry .needsFile { font-weight: 500; font-size: 11px; color: var(--muted); }
+@media (max-width: 560px) {
+  .manageRow { flex-wrap: wrap; justify-content: flex-end; }
+  .manageRow .grow { flex-basis: 100%; }
+  .manageRow button, .actionFoot button { min-height: 44px; }
+}

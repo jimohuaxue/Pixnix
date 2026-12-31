@@ -1,0 +1,204 @@
+.sheet:has(.preferences) {
+  padding-bottom: 0;
+}
+.preferences {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(90dvh - 76px);
+  min-height: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+.prefTabs {
+  border-bottom: 1px solid var(--line);
+  gap: 18px;
+  flex: none;
+}
+.prefTabs button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  padding: 10px 12px;
+  color: var(--muted);
+}
+.prefTabs button[aria-selected="true"] {
+  border-color: var(--blue);
+  color: var(--blue);
+  font-weight: 700;
+}
+.prefBody {
+  padding: 0 10px 0 1px;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.prefBody section {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 20px 2px;
+}
+.prefBody section + section {
+  border-top: 1px solid var(--line);
+}
+.appearance {
+  container-type: inline-size;
+}
+.themeChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.themeChoices button {
+  position: relative;
+  flex-direction: column;
+  padding: 16px 6px;
+  border-radius: 18px;
+  background: var(--module);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.themeChoices button:hover {
+  background: var(--hover);
+}
+.themeChoices button[aria-pressed="true"] {
+  background: var(--soft);
+  border-color: var(--brand);
+  color: var(--link);
+}
+.themeChoices svg:first-child {
+  width: 22px;
+  height: 22px;
+}
+.themeChoices .small {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+@container (max-width: 359px) {
+  .themeChoices { grid-template-columns: 1fr; }
+  .themeChoices button {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 8px 12px;
+    border-radius: 12px;
+  }
+  .themeChoices .small { position: static; margin-left: auto; }
+}
+.prefBody h3 {
+  font-size: 14px;
+  margin: 0;
+  color: var(--ink);
+}
+.prefBody label {
+  line-height: 1.55;
+}
+.prefBody select {
+  max-width: 100%;
+  font-size: 13px;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.prefBody small,
+.prefBody p {
+  line-height: 1.6;
+}
+.prefFooter {
+  flex: none;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.prefSample > div {
+  font-family: var(--serif);
+  gap: 12px;
+  line-height: 1.6;
+  margin-top: 10px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.prefPath {
+  font-family: var(--mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.prefPath svg {
+  color: var(--link);
+}
+.styleTable {
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.styleTable > .scroll,
+.styleResults {
+  max-height: 190px;
+  overscroll-behavior: contain;
+}
+.styleHeading {
+  padding: 7px 55px 7px 10px;
+  background: var(--bg);
+  font-weight: 650;
+  font-size: 12px;
+}
+.styleTable .scroll > .row:nth-child(even) {
+  background: var(--sidebar);
+}
+.styleTable .scroll > .row {
+  padding: 1px 3px;
+  gap: 5px;
+}
+.styleTable small {
+  width: 80px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.styleResults button,
+.styleTable button.grow {
+  text-align: left;
+  font-weight: 500;
+}
+.styleResults button {
+  width: 100%;
+}
+.prefBody .cslSource {
+  font: 12px/1.65 var(--mono);
+  resize: vertical;
+}
+.prefBody input[type="radio"],
+.prefBody input[type="checkbox"] {
+  accent-color: var(--blue);
+  flex: none;
+}
+@media (max-width: 560px) {
+  .prefBody {
+    padding: 0 2px;
+  }
+  .prefTabs {
+    gap: 0;
+    justify-content: space-around;
+  }
+  .prefTabs button {
+    padding: 10px 7px;
+  }
+  .prefBody .grid {
+    grid-template-columns: 1fr;
+  }
+  .prefBody button,
+  .prefBody select,
+  .prefBody .button,
+  .prefTabs button {
+    min-height: 44px;
+  }
+  .styleTable small {
+    width: 68px;
+    font-size: 11px;
+  }
+  .prefBody select.grow {
+    flex-basis: 100%;
+  }
+  .prefFooter {
+    padding: 10px 0;
+  }
+  .prefBody > .error {
+    font-size: 12px;
+  }
+}

@@ -1,0 +1,72 @@
+.reader .tools .menu {max-height:calc(100dvh - 130px);overflow-y:auto;}
+.reflowNote {font-size:12px;color:var(--muted);margin:0 0 16px;line-height:1.65;}
+.equationText {min-width:0; padding:4px 14px 8px; color:var(--muted);}
+.equationText > .row {justify-content:flex-end;}
+.equationText button {font-size:12px; padding:3px 7px; min-height:28px;}
+.equationText .mathResult {font-size:var(--sz);}
+/* Wrap only between KaTeX groups, never inside a fraction or matrix. */
+:is(.prose, .equationText) .displayFormula {
+  display:block;
+  container-type:inline-size;
+  overflow-x:auto;
+  scrollbar-width:thin;
+  text-align:left;
+}
+:is(.prose, .equationText) .displayFormula .katex-display {
+  width:auto;
+  min-width:min-content;
+  max-width:none;
+  overflow:visible;
+  margin:.45em 0;
+  padding:.4em 0;
+}
+:is(.prose, .equationText) .displayFormula .katex-display .katex-html {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  align-items:baseline;
+  row-gap:.55em;
+}
+:is(.prose, .equationText) .displayFormula .katex-html:has(> .katex-tag)::before {content:""; margin-right:auto;}
+:is(.prose, .equationText) .displayFormula .katex-html > .katex-base {flex:none;}
+:is(.prose, .equationText) .displayFormula .katex-html > .katex-base:has(+ .katex-tag) {margin-right:.8em;}
+:is(.prose, .equationText) .displayFormula .katex-html > .katex-tag {position:static;margin-left:auto;flex:none;}
+.prose .displayFormula .katex {white-space:nowrap;}
+@container (max-width:390px) {
+  :is(.prose, .equationText) .displayFormula .katex-display {font-size:.85em;}
+}
+@container (max-width:300px) {
+  :is(.prose, .equationText) .displayFormula .katex-display {font-size:.78em;}
+}
+@container (max-width:280px) {
+  :is(.prose, .equationText) .displayFormula .katex-display {font-size:.74em;}
+}
+.prose .tex-fallback {white-space:pre-wrap;overflow-wrap:anywhere;}
+
+/* Edited text follows paragraph boundaries instead of PDF line fragments. */
+.revised .paperblock.text {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-bottom: 1px solid var(--line);
+}
+.revised .paperblock.text > .bar {
+  height: 28px;
+  background: var(--paper);
+  border: 0;
+  padding-inline: 14px;
+}
+.revised .paperblock.text > .pair > .col { padding-block: 5px 14px; }
+.revised .paperblock.title .prose {
+  font-size: 1.32em;
+  line-height: 1.42;
+  font-weight: 650;
+  text-align: left;
+  text-wrap: balance;
+}
+.revised .paperblock.figure { margin-block: 16px; }
+.revised .paperblock.figure .prose { font-size: .93em; text-align: left; }
+.revised .equationText .row { flex-wrap: wrap; }
+.revised .prose .formula:not(.displayFormula) { overflow-wrap: normal; }
+.revised .prose .formula:not(.displayFormula) > .katex { white-space: normal; }
