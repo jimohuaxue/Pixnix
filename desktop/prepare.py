@@ -29,6 +29,14 @@ MODULES = {
 }
 
 
+def clean_scripts(scripts):
+    # is_file follows links: once a CLI target goes away its alias would be
+    # left dangling, which makes macOS signing fail while walking the app.
+    for f in scripts.iterdir():
+        if not f.name.startswith('python') and (f.is_symlink() or f.is_file()):
+            f.unlink()
+
+
 def assemble():
     target, expected = TARGETS[sys.platform, platform.machine().lower()]
     BUILD.mkdir(exist_ok=True)
@@ -66,9 +74,7 @@ def assemble():
     # Avoid a build-specific installation prefix in generated console scripts.
     scripts = runtime / ('Scripts' if os.name == 'nt' else 'bin')
     if scripts.exists():
-        for f in scripts.iterdir():
-            if not f.name.startswith('python') and f.is_file():
-                f.unlink()
+        clean_scripts(scripts)
     for src in [ROOT/'pixnix', ROOT/'word', ROOT/'dist']:
         if not src.is_dir() or src.is_symlink():
             raise ValueError(f'Build the web UI first: {src.name}')

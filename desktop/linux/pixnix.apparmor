@@ -1,0 +1,8 @@
+abi <abi/4.0>,
+include <tunables/global>
+
+# Allow Chromium to create its sandbox only at the package-owned path.
+profile pixnix /opt/pixnix/pixnix flags=(unconfined) {
+  userns,
+  include if exists <local/pixnix>
+}

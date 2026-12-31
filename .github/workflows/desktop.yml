@@ -96,7 +96,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends desktop-file-utils libarchive-tools pacman-package-manager zstd xvfb xauth libgtk-3-0t64 libnss3 libasound2t64
+          sudo apt-get install -y --no-install-recommends apparmor desktop-file-utils libarchive-tools pacman-package-manager zstd xvfb xauth libgtk-3-0t64 libnss3 libasound2t64
       - name: Build installer
         working-directory: desktop
         shell: bash
@@ -111,9 +111,23 @@ jobs:
       - name: Validate Debian and Arch packages and execute both payloads
         if: runner.os == 'Linux'
         run: |
-          python desktop/test/linux_packages.py
-          cd desktop/out
-          sha256sum --check --strict SHA256SUMS.txt
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test ! -e /opt/pixnix
+          (cd desktop/out && sha256sum --check --strict SHA256SUMS.txt)
+          sudo apt-get install -y --no-install-recommends ./desktop/out/Pixnix-linux-x64.deb
+          dpkg-query -W -f='${Status}\n' pixnix | grep -Fx 'install ok installed'
+          python desktop/test/linux_packages.py --installed deb
+          # Exercise the Arch payload under the same path-specific Ubuntu policy.
+          # This disposable VM has no Arch system database; use pacman -Qp, not -U.
+          test ! -e /opt/pixnix-deb
+          sudo mv /opt/pixnix /opt/pixnix-deb
+          sudo bsdtar --no-same-owner -xf desktop/out/Pixnix-linux-x64.pkg.tar.zst -C / opt/pixnix
+          python desktop/test/linux_packages.py --installed arch
+          sudo mv /opt/pixnix /opt/pixnix-arch
+          sudo mv /opt/pixnix-deb /opt/pixnix
+          sudo apt-get purge -y pixnix
+          test ! -e /etc/apparmor.d/opt.pixnix.pixnix
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: runner.os == 'Linux'
         with:

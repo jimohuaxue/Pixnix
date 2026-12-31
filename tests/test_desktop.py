@@ -16,6 +16,21 @@ from PIL import Image
 from pixnix.files import render_page
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='Unix interpreter aliases')
+def test_runtime_cleanup_drops_broken_script_links_before_signing(tmp_path):
+    from desktop.prepare import clean_scripts
+
+    (tmp_path / 'python3.12').touch()
+    (tmp_path / 'python3').symlink_to('python3.12')
+    (tmp_path / 'idle3.12').touch()
+    (tmp_path / 'idle3').symlink_to('idle3.12')
+    # macOS can enumerate a script after its target has already been pruned.
+    (tmp_path / '2to3').symlink_to('2to3-3.12')
+    clean_scripts(tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['python3', 'python3.12']
+    assert (tmp_path / 'python3').is_file()
+
+
 def test_bundled_pdf_renderer_without_system_tools(monkeypatch):
     monkeypatch.setenv('PATH', '')
     with pymupdf.open() as doc:
