@@ -14,15 +14,27 @@ const targets = {
   'darwin-x64': 'Pixnix-mac-x64.pkg',
   'win32-x64': 'Pixnix-windows-x64.exe',
   'linux-x64': 'Pixnix-linux-x64.AppImage',
+  'linux-x64-deb': 'Pixnix-linux-x64.deb',
+  'linux-x64-arch': 'Pixnix-linux-x64.pkg.tar.zst',
 };
+// Read the marker from the installed resources, never guess from the host OS:
+// a user may run an AppImage on the same machine as a system package.
+async function linuxFormat(resources) {
+  let format;
+  try { format = (await fs.readFile(path.join(resources, 'linux-format'), 'utf8')).trim(); }
+  catch (e) { if (e.code === 'ENOENT') return 'appimage'; throw e; }
+  if (format !== 'deb' && format !== 'arch') throw Error('未知的 Linux 安装格式');
+  return format;
+}
 const version = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
-function selectUpdate(data, current, platform, arch) {
+function selectUpdate(data, current, platform, arch, format = 'appimage') {
   const next = data.tag_name?.slice(1);
   if (data.draft !== false || data.prerelease !== false || !data.tag_name?.startsWith('v') ||
       !version.test(next) || !version.test(current)) throw Error('无效的稳定版');
   const parts = current.split('.').map(Number);
   if (!(next.split('.').map((n,i) => Number(n)-parts[i]).find(Boolean) > 0)) return null;
-  const name = targets[`${platform}-${arch}`];
+  const suffix = platform === 'linux' && format !== 'appimage' ? `-${format}` : '';
+  const name = targets[`${platform}-${arch}${suffix}`];
   const url = `https://github.com/${repo}/releases/download/v${next}/${name}`;
   const candidates = data.assets.filter(a => a.name === name);
   const asset = candidates[0];
@@ -32,11 +44,12 @@ function selectUpdate(data, current, platform, arch) {
   return Object.freeze({ version: next, current, name, url, size: asset.size, digest: asset.digest });
 }
 
-async function check(current, platform, arch, fetcher = fetch) {
+async function check(current, platform, arch, fetcher = fetch, format) {
   const response = await fetcher(endpoint, { redirect: 'error', signal: AbortSignal.timeout(20000),
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Pixnix-Desktop' } });
+  if (response.status === 404) return undefined;
   if (!response.ok) throw Error('无法获取版本');
-  return selectUpdate(await response.json(), current, platform, arch);
+  return selectUpdate(await response.json(), current, platform, arch, format);
 }
 
 function allowedRedirect(location) {
@@ -105,4 +118,4 @@ async function installImage(file, active, item) {
     await fs.rename(candidate, active);
   } finally { await fs.rm(stage, {recursive:true,force:true}); }
 }
-module.exports = { selectUpdate, check, approvedDownload, download, installImage, verify, allowedRedirect, targets };
+module.exports = { selectUpdate, check, approvedDownload, download, installImage, verify, allowedRedirect, targets, linuxFormat };

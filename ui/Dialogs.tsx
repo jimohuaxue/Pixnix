@@ -187,7 +187,7 @@ function Import({ modal: m }: { modal: Popup }) {
             <UploadCloud />
             <b>拖放文件到这里，或点击选择</b>
             <span>
-              PDF · DOCX · TXT · Markdown · HTML{!att && " · BibTeX · RIS"}
+              PDF · EPUB · MOBI · CBZ · DOCX · TXT · Markdown · HTML{!att && " · BibTeX · RIS"}
             </span>
           </button>
           <input
@@ -214,7 +214,7 @@ function Import({ modal: m }: { modal: Popup }) {
           )}
           <p className="note">
             {!att && "PDF 会先进入智能收件箱；其他格式直接入库。"}
-            文件保存在本机，扫描版需 OCR 才能划词。单个文件上限 95 MB。
+            电子书支持未加密的 EPUB（含 .equb）、MOBI 和 CBZ 漫画。文件保存在本机，扫描版需 OCR 才能划词。单个文件上限 95 MB。
           </p>
           {work && <Busy text={work} />}
           {error && <p className="error">{error}</p>}

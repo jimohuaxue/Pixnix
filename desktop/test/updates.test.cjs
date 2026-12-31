@@ -16,6 +16,32 @@ function release(name = 'Pixnix-linux-x64.AppImage') {
 }
 const select = data => selectUpdate(data, '1.6.1', 'linux', 'x64');
 
+test('system installs keep their package format and never fall back to AppImage', async t => {
+  const {linuxFormat} = require('../updates.cjs');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pixnix-format-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  assert.equal(await linuxFormat(dir), 'appimage');
+  for (const [format, name] of [['deb','Pixnix-linux-x64.deb'], ['arch','Pixnix-linux-x64.pkg.tar.zst']]) {
+    await fs.writeFile(path.join(dir, 'linux-format'), format + '\n');
+    assert.equal(await linuxFormat(dir), format);
+    const data = release();
+    data.assets.push(release(name).assets[0]);
+    const item = await check('1.7.0', 'linux', 'x64', async () => Response.json(data), format);
+    assert.equal(item.name, name);
+    assert.throws(() => selectUpdate(release(), '1.7.0', 'linux', 'x64', format));
+    assert.throws(() => selectUpdate(data, '1.7.0', 'linux', 'arm64', format));
+    data.assets.push(data.assets[1]);
+    assert.throws(() => selectUpdate(data, '1.7.0', 'linux', 'x64', format));
+  }
+  await fs.writeFile(path.join(dir, 'linux-format'), 'other');
+  await assert.rejects(linuxFormat(dir));
+});
+
+test('no stable release is distinct from a network error', async () => {
+  assert.equal(await check('1.7.0','linux','x64', async () => new Response(null, {status:404})), undefined);
+  await assert.rejects(check('1.7.0','linux','x64', async () => new Response(null, {status:403})));
+});
+
 test('stable releases only, numeric ordering, strict repository and architecture', () => {
   for (const [os, cpu, file] of [['darwin', 'arm64', 'Pixnix-mac-arm64.pkg'], ['darwin', 'x64', 'Pixnix-mac-x64.pkg'],
     ['win32', 'x64', 'Pixnix-windows-x64.exe'], ['linux', 'x64', 'Pixnix-linux-x64.AppImage']]) {

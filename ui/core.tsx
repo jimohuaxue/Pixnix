@@ -180,7 +180,7 @@ export const Desk = createContext<Context>(null!);
 export const useDesk = () => useContext(Desk);
 export const fail = (e: unknown) =>
   e instanceof Error ? e.message : "操作未完成";
-export const filetypes = ".pdf,.txt,.md,.html,.htm,.docx";
+export const filetypes = ".pdf,.txt,.md,.html,.htm,.docx,.epub,.equb,.mobi,.cbz";
 export async function request(path: string, data?: unknown, method?: string) {
   const form = data instanceof FormData;
   const r = await fetch("/api/" + path, {

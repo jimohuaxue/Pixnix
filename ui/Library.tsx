@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Plus,
+  Sparkles,
+  Book,
   Settings,
   Search,
   Star,
@@ -44,6 +46,7 @@ import Editions from "./Editions";
 import Split from "./Split";
 import { JobButton, useJobs } from "./Jobs";
 import LibraryActions, { type Action } from "./LibraryActions";
+import LibraryAI from "./LibraryAI";
 import { Enrich } from "./Intake";
 import OpenAccess from "./OpenAccess";
 import { ProjectList, ProjectMembers } from "./Projects";
@@ -57,6 +60,7 @@ export default function Library({ searchState, setSearch, locate }: {
   const queue = useJobs();
   const { papers, projects, read, pop, edit, refresh, toast, cfg, prefs } = useDesk(),
     [projectIds, setProjectIds] = useState<string[]>(),
+    [organizing, setOrganizing] = useState(false),
     [focus, setFocus] = useState(""),
     [filter, select] = useState(
       () => sessionStorage.getItem("pixnix-scope") || "全部文献",
@@ -75,6 +79,7 @@ export default function Library({ searchState, setSearch, locate }: {
     [drawer, setDrawer] = useState<"nav" | "detail">(),
     search = useRef<HTMLInputElement>(null);
   const nav = drawer === "nav", side = drawer === "detail";
+  const bookShelf = filter === "电子书";
   useEffect(() => order(prefs.sort), [prefs.sort]);
   const rules: Record<string, (p: Paper) => boolean> = {
     全部文献: () => true,
@@ -85,7 +90,7 @@ export default function Library({ searchState, setSearch, locate }: {
     已读: (p) => p.status === "已读",
     有批注: (p) => !!p.noteCount,
     缺少全文: needsFullText,
-    题录待补: (p) => !p.authors || !p.year || !p.journal || !p.doi,
+    题录待补: (p) => !isBook(p) && (!p.authors || !p.year || !p.journal || !p.doi),
   };
   const icons = [
     LibraryBig,
@@ -106,7 +111,9 @@ export default function Library({ searchState, setSearch, locate }: {
     if (filter.startsWith("@") && !project) choose("全部文献");
   }, [project, filter]);
   function needsFullText(p: Paper) { return !p.docs.some(d => d.part === "main"); }
+  function isBook(p: Paper) { return p.docs.some(d => d.part === "main" && /\.(epub|equb|mobi|cbz)$/i.test(d.filename)); }
   function apply(p: Paper) {
+    if (bookShelf) return isBook(p);
     if (project) return memberIds.has(p.id);
     return scope
       ? inside(p.collection, scope)
@@ -254,7 +261,8 @@ export default function Library({ searchState, setSearch, locate }: {
       );
       await refresh();
       if (r.count) {
-        choose(destination ? "@" + destination : target ? "/" + target : tag ? "#" + tag : "全部文献");
+        const shelf = bookShelf && other.every(f => /\.(epub|equb|mobi|cbz)$/i.test(f.name)) ? filter : "全部文献";
+        choose(destination ? "@" + destination : target ? "/" + target : tag ? "#" + tag : shelf);
         setFocus(r.last);
       }
       if (r.failures.length) reportErrors([r.info, ...r.failures].join("\n"));
@@ -309,6 +317,7 @@ export default function Library({ searchState, setSearch, locate }: {
       }}/>}
       {lookup && <OpenAccess papers={lookup} close={() => setLookup(undefined)} />}
       {backup && <Backups close={() => showBackup(false)} />}
+      {organizing && <LibraryAI rows={rows} picked={picked} close={() => setOrganizing(false)} />}
       {action === "enrich" ? (
         <Enrich papers={picked} close={() => manage(undefined)} finish={() => {
           manage(undefined); check([]); refresh().catch(e => toast(fail(e)));
@@ -382,6 +391,9 @@ export default function Library({ searchState, setSearch, locate }: {
             <button onClick={() => {setDrawer(undefined); pop({kind:"research", project:project?.id});}}>
               <NotebookPen/>研究工作台
             </button>
+            <button className={bookShelf ? "active" : ""} onClick={() => choose("电子书")}>
+              <Book/>电子书<small>{papers.filter(isBook).length}</small>
+            </button>
             {Object.keys(rules).map((x, i) => {
               const Icon = icons[i];
               return (
@@ -439,8 +451,9 @@ export default function Library({ searchState, setSearch, locate }: {
           <div className="row space libtitle">
             <div className="row grow">
               <h1 className="truncate">{project?.name || scope || filter}</h1>
-              <small>{rows.length} 篇</small>
+              <small>{rows.length} {bookShelf ? "本" : "篇"}</small>
             </div>
+            <button className="aiLaunch" onClick={() => setOrganizing(true)}><Sparkles/>AI 管理</button>
             <select
               aria-label="排序"
               value={sort}
@@ -457,6 +470,7 @@ export default function Library({ searchState, setSearch, locate }: {
               (project ? "拖入文件加入本项目，PDF 需预览确认。也可在全部文献中勾选后点「管理项目」。" :
                 filter === "缺少全文" ? "勾选文献查找开放全文，或拖入本地 PDF 匹配题录。" :
                 filter === "题录待补" ? "缺作者、年份、出版物或 DOI。勾选有 DOI 的文献，可批量预览补全。" :
+                bookShelf ? "拖入 EPUB、MOBI 小说或 CBZ 漫画，点击书名开始阅读。" :
                 `拖入 PDF 先匹配，其他文件直接添加到${scope || (filter.startsWith("#") ? filter : "文献库")}`)}
           </div>
           {report && (
@@ -614,14 +628,14 @@ export default function Library({ searchState, setSearch, locate }: {
                 <div className="empty shelfempty">
                   <LibraryBig className="hero" />
                   <h3>
-                    {papers.length ? "没有匹配的文献" : "从第一篇论文开始"}
+                    {bookShelf && !term ? "书架还是空的" : papers.length ? "没有匹配的文献" : "从第一篇论文开始"}
                   </h3>
                   <p>
-                    {papers.length
+                    {bookShelf && !term ? "导入本地小说或漫画，离线阅读无需配置 AI。" : papers.length
                       ? "试试调整搜索词或筛选条件。"
-                      : "导入 PDF、BibTeX 或 RIS，或输入 DOI 检索出版信息。"}
+                      : "导入 PDF、电子书、BibTeX 或 RIS，或输入 DOI 检索出版信息。"}
                   </p>
-                  {papers.length ? (
+                  {bookShelf && !term ? <button className="primary" onClick={add}><Plus/>导入电子书</button> : papers.length ? (
                     <button
                       className="border"
                       onClick={() => choose("全部文献")}
@@ -638,7 +652,7 @@ export default function Library({ searchState, setSearch, locate }: {
               )}
             </div>
             {pages > 1 && <nav className="row libraryPages" aria-label="文献分页">
-              <small className="grow">{(activePage - 1) * pageSize + 1}–{Math.min(activePage * pageSize, rows.length)} / {rows.length} 篇</small>
+              <small className="grow">{(activePage - 1) * pageSize + 1}–{Math.min(activePage * pageSize, rows.length)} / {rows.length} {bookShelf ? "本" : "篇"}</small>
               <button aria-label="上一页文献" disabled={activePage === 1} onClick={() => setPage(activePage - 1)}>上一页</button>
               <small aria-live="polite">{activePage} / {pages}</small>
               <button aria-label="下一页文献" disabled={activePage === pages} onClick={() => setPage(activePage + 1)}>下一页</button>

@@ -1,7 +1,10 @@
 name: Desktop installers
 on:
   push:
+    branches: [main]
     tags: ['v*']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
@@ -45,10 +48,11 @@ jobs:
           npm --prefix desktop test
           python -m pip install -q -r requirements.txt
           ruff check pixnix tests desktop/*.py desktop/test/*.py
-          python -m pytest -q tests/test_desktop.py tests/test_jobs.py tests/test_vision.py tests/test_pdf_ask.py tests/test_preferences.py tests/test_shelf.py --tb=short
+          python -m pytest -q tests/test_desktop.py tests/test_jobs.py tests/test_vision.py tests/test_pdf_ask.py tests/test_preferences.py tests/test_shelf.py tests/test_ebooks.py tests/test_library_ai.py --tb=short
 
   installer:
     needs: verify
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -88,11 +92,38 @@ jobs:
           npm --prefix desktop ci --no-audit --no-fund
           python -m pip install -q httpx==0.29.0 pymupdf==1.28.2
           python desktop/prepare.py
+      - name: Install Linux validation tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends desktop-file-utils libarchive-tools pacman-package-manager zstd xvfb xauth libgtk-3-0t64 libnss3 libasound2t64
       - name: Build installer
         working-directory: desktop
-        run: npm run pack -- --${{ matrix.cpu }}
+        shell: bash
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            npm run pack:linux
+          else
+            npm run pack -- --${{ matrix.cpu }}
+          fi
       - name: Install, import PDF, save annotation, restart and open desktop window
         run: python desktop/test/installed.py
+      - name: Validate Debian and Arch packages and execute both payloads
+        if: runner.os == 'Linux'
+        run: |
+          python desktop/test/linux_packages.py
+          cd desktop/out
+          sha256sum --check --strict SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          name: Pixnix-linux-native
+          path: |
+            desktop/out/Pixnix-linux-x64.deb
+            desktop/out/Pixnix-linux-x64.pkg.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.file }}
@@ -101,9 +132,34 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  checksums:
+    needs: installer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: release
+          merge-multiple: true
+      - name: Require all six installers and create SHA-256 manifest
+        working-directory: release
+        run: |
+          set -euo pipefail
+          assets=(Pixnix-windows-x64.exe Pixnix-linux-x64.AppImage Pixnix-linux-x64.deb Pixnix-linux-x64.pkg.tar.zst Pixnix-mac-arm64.pkg Pixnix-mac-x64.pkg)
+          test "$(find . -mindepth 1 | wc -l)" -eq "${#assets[@]}"
+          for file in "${assets[@]}"; do test -s "$file" && test ! -L "$file" || exit 1; done
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
+          sha256sum --check --strict SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SHA256SUMS
+          path: release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    needs: [verify, installer]
-    if: github.event_name == 'push' || (inputs.publish && github.ref == 'refs/heads/main')
+    needs: [verify, checksums]
+    if: startsWith(github.ref, 'refs/tags/v') || (inputs.publish && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -114,7 +170,7 @@ jobs:
         with:
           path: release
           merge-multiple: true
-      - name: Publish only the four tested assets and checksums
+      - name: Publish only the six tested assets and checksums
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,9 +178,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          assets=(Pixnix-windows-x64.exe Pixnix-linux-x64.AppImage Pixnix-mac-arm64.pkg Pixnix-mac-x64.pkg)
-          for file in "${assets[@]}"; do test -s "$file" && test ! -L "$file" || exit 1; done
-          sha256sum "${assets[@]}" > SHA256SUMS.txt
+          assets=(Pixnix-windows-x64.exe Pixnix-linux-x64.AppImage Pixnix-linux-x64.deb Pixnix-linux-x64.pkg.tar.zst Pixnix-mac-arm64.pkg Pixnix-mac-x64.pkg)
+          for file in "${assets[@]}" SHA256SUMS.txt; do test -s "$file" && test ! -L "$file" || exit 1; done
+          sha256sum "${assets[@]}" | cmp - SHA256SUMS.txt
           repo="$GITHUB_REPOSITORY"
           if [[ "$GITHUB_REF" == refs/heads/main ]]; then
             test "$(gh api "repos/$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
@@ -133,12 +189,13 @@ jobs:
           fi
           test "$(gh api "repos/$repo/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
           gh release create "$TAG" -R "$repo" --verify-tag --target "$GITHUB_SHA" --draft --title "Pixnix $TAG" \
-            --notes 'Windows x64：运行 EXE。Linux x64：赋予 AppImage 执行权限后打开。macOS：按芯片选择 arm64 或 x64 的 PKG。Windows 未签名，macOS 使用临时签名、未公证。请核对 SHA256SUMS.txt。桌面版在设置中手动检查更新。' \
+            --notes 'Windows x64：运行 EXE。Linux x64：Debian / Ubuntu 用 .deb，Arch 用 .pkg.tar.zst，也可给 AppImage 添加执行权限后直接打开。macOS 按芯片选择 arm64 或 x64 的 PKG。Windows 和 Linux 未签名，macOS 临时签名、未公证。安装前请核对 SHA256SUMS.txt。' \
             "${assets[@]}" SHA256SUMS.txt
           id=$(gh release view "$TAG" -R "$repo" --json databaseId --jq .databaseId)
+          test "$(gh api "repos/$repo/releases/$id" --jq '.assets | length')" = 7
           for file in "${assets[@]}" SHA256SUMS.txt; do
-            digest=$(gh api "repos/$repo/releases/$id" --jq ".assets[] | select(.name == \"$file\" and .state == \"uploaded\") | .digest")
-            test "$digest" = "sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            actual=$(gh api "repos/$repo/releases/$id" --jq ".assets[] | select(.name == \"$file\" and .state == \"uploaded\") | [.size,.digest] | @tsv")
+            test "$actual" = "$(stat -c %s "$file")"$'\t'"sha256:$(sha256sum "$file" | cut -d' ' -f1)"
           done
           test "$(gh api "repos/$repo/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
           gh release edit "$TAG" -R "$repo" --draft=false --latest

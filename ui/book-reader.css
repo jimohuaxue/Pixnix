@@ -1,0 +1,59 @@
+.bookReader { background: var(--paper); grid-template-rows: var(--head) minmax(0, 1fr) auto; }
+.bookView { min-width: 0; overflow-anchor: none; }
+.bookView:focus-visible { outline: 1px solid var(--line); outline-offset: -1px; }
+.bookScale, .bookFoot nav { font-size: 13px; font-weight: 550; font-variant-numeric: tabular-nums; color: var(--muted); }
+.bookScale { gap: 1px; }
+.bookScale output { min-width: 2em; text-align: center; }
+.bookFoot { padding-bottom: env(safe-area-inset-bottom); }
+.bookFoot progress {
+  display: block;
+  width: 100%;
+  height: 2px;
+  appearance: none;
+  border: none;
+  background: var(--line);
+  color: var(--brand);
+}
+.bookFoot progress::-webkit-progress-bar { background: transparent; }
+.bookFoot progress::-webkit-progress-value { background: var(--brand); }
+.bookFoot progress::-moz-progress-bar { background: var(--brand); }
+.bookFoot nav { max-width: 740px; padding: 4px 10px; margin: auto; white-space: nowrap; }
+.bookIndex { position: relative; color: var(--text); height: 40px; border-radius: 7px; padding-inline: 8px; }
+.bookIndex select { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; opacity: 0; }
+.bookIndex:hover { background: var(--hover); }
+.bookIndex:focus-within { outline: 2px solid var(--brand); }
+.bookPercent { min-width: 3.5em; text-align: right; color: var(--link); }
+.bookText {
+  font: 430 18px/1.9 var(--serif);
+  max-width: 38em;
+  margin: auto;
+  padding: clamp(24px, 6vh, 72px) 1em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bookText h2 { font-size: 1.65em; line-height: 1.4; margin-bottom: 1.15em; }
+.bookText p { margin-bottom: .8em; }
+.bookText .bookIllustration {
+  display: block;
+  margin: 1.25em auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  max-width: 100%;
+  cursor: zoom-in;
+}
+.bookIllustration img { display: block; margin: auto; max-width: 100%; height: auto; max-height: 75dvh; object-fit: contain; }
+.bookReader[data-mode="comic"] .bookView { container-type: size; background: var(--stage); }
+.bookComic { display: flex; flex-direction: column; min-height: 100%; }
+.bookComic figure { margin: auto; flex: none; }
+.bookComic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.bookComic :is(p, h2) { margin: .65em auto; max-width: min(95%, 36em); overflow-wrap: anywhere; }
+.bookComic h2 { font-size: .95em; }
+.bookComic:has(> h2:first-child + figure) h2 { margin: 0 auto; height: 2em; line-height: 2; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bookComic:has(> h2:first-child + figure) figure { --caption: 32px; }
+.reader .figure img[width][height] { height: auto; object-fit: contain; }
+@media (max-width: 620px) {
+  .bookReader :is(button, .button, .bookIndex) { min-height: 44px; min-width: 44px; }
+  .bookFoot nav { padding: 2px 5px; gap: 4px; font-size: 12px; }
+  .bookIndex { gap: 5px; padding-inline: 4px; }
+}

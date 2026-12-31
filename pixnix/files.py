@@ -11,6 +11,7 @@ from zipfile import BadZipFile, ZipFile
 from fastapi import File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from . import ebooks
 from .store import dump, uid
 
 parser_lock = threading.Lock()
@@ -124,6 +125,8 @@ def parse_file(raw, name):
 
     try:
         with parser_lock:
+            if Path(name).suffix.lower() in ebooks.SUFFIXES:
+                return ebooks.extract_book(raw, name)
             return extract_document(raw, name)
     except ValueError:
         raise
@@ -176,8 +179,9 @@ def routes(app, shelf):
             ".txt",
             ".html",
             ".htm",
+            *ebooks.SUFFIXES,
         ):
-            raise ValueError("仅接受 PDF、DOCX、Markdown、TXT 或 HTML")
+            raise ValueError("仅接受 PDF、DOCX、Markdown、TXT、HTML、EPUB（含 EQUB）、MOBI 或 CBZ")
         verify_source(source.strip())
         if label.strip() and not label.strip().isprintable():
             raise ValueError('版本名不能包含控制字符。')
@@ -190,6 +194,9 @@ def routes(app, shelf):
                     db,
                     {
                         "title": doc.get("title") or Path(name).stem,
+                        "itemType": doc.get("itemType", "journal"),
+                        "publisher": doc.get("publisher", ""),
+                        "published": doc.get("published", ""),
                         "authors": doc.get("authors") or "",
                         "doi": doc.get("doi") or "",
                         "collection": collection,
@@ -208,7 +215,7 @@ def routes(app, shelf):
             if part == 'main' and name.lower().endswith('.pdf') and existing:
                 did = intake.associate(db, paper, name, raw, doc)
             else:
-                did = attach(db, pid, part, name, raw, doc)
+                did = attach(db, pid, part, name, raw, doc, doc.get("images"))
             if label or source or part in ('version', 'supp'):
                 db.execute('INSERT INTO doc_editions VALUES(?,?,?,?)',
                            (did, label.strip(), source.strip(), time.time()))
@@ -235,7 +242,8 @@ def routes(app, shelf):
             ).fetchone()
             if not img:
                 raise HTTPException(404, "未找到图片")
-            return Response(img[0], media_type="image/png")
+            mime = {'.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp'}
+            return Response(img[0], media_type=mime.get(Path(name).suffix.lower(), 'image/png'))
 
     @app.get("/api/docs/{did}/page/{number}")
     def render(did: str, number: int):

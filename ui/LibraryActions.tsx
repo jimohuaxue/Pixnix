@@ -5,7 +5,7 @@ import "./library-actions.css";
 
 type Similar = { a: string; b: string; reason: string };
 type Merge = { source: string; target: string; oldTitle: string; title: string; created: number };
-type Change = { id: string; title: string; pid: string; kind: "attach" | "enrich"; created: number; fields: string[]; filename: string };
+type Change = { id: string; title: string; pid: string; kind: "attach" | "enrich" | "library-ai"; created: number; fields: string[]; filename: string };
 export type Action = "trash" | "history" | "duplicates" | "compare";
 const names = { trash: "回收站", history: "整理记录", duplicates: "疑似重复", compare: "对比合并" };
 const labels: Record<string, string> = {
@@ -121,11 +121,11 @@ export default function LibraryActions({ mode, selected, close }: {
           }}><Trash2/>永久删除</button>
         </div>)}
       </> : mode === "history" ? <>
-        <p className="note">记录 PDF 关联、题录补全与合并。新建条目可直接移至回收站。撤销关联仅移除库内副本，已产生批注等内容时会阻止撤销。</p>
+        <p className="note">记录 AI 整理、PDF 关联、题录补全与合并。可逐条撤销，已修改的字段不会被覆盖。撤销关联仅移除库内副本，已产生批注等内容时会阻止撤销。</p>
         {!history.length && !error && <p className="empty">还没有整理记录</p>}
         {history.map(item => {
           const merge = "source" in item;
-          const label = merge ? "合并" : item.kind === "attach" ? "关联" : "补全";
+          const label = merge ? "合并" : item.kind === "attach" ? "关联" : item.kind === "library-ai" ? "AI 整理" : "补全";
           const url = merge ? `merge/${item.source}/undo` : `intake/undo/${item.id}`;
           return <div key={url} className="manageRow">
             <div className="grow"><b>{item.title}</b><small>{stamp(item.created)} · {label} · {merge ? item.oldTitle : item.filename || item.fields.map(k=>labels[k] || k).join("、")}</small></div>

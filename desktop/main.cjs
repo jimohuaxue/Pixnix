@@ -116,13 +116,21 @@ async function update(event) {
   updating = true;
   try {
     const {platform,arch} = process;
-    const item = await updates.check(version, platform, arch);
+    const format = platform === 'linux' ? await updates.linuxFormat(process.resourcesPath) : undefined;
+    const item = await updates.check(version, platform, arch, fetch, format);
+    if (item === undefined) return 'GitHub 暂未提供稳定版。';
     if (!item) return `当前已是最新稳定版 · ${version}`;
     const file = await updates.approvedDownload(item, app.getPath('temp'), confirm, value => {
       if (!event.sender.isDestroyed()) event.sender.send('pixnix:progress', value);
     });
     if (!file) return '已取消下载。';
     if (event.sender.isDestroyed()) return '已关闭更新窗口。';
+    if (format === 'deb' || format === 'arch') {
+      // Only the system package manager may replace files in /opt.
+      const manager = format === 'deb' ? 'apt install' : 'pacman -U';
+      shell.showItemInFolder(file);
+      return `SHA-256 校验通过。请保存并退出 Pixnix，在下载目录运行 sudo ${manager} ./${item.name}`;
+    }
     if (platform === 'linux') await fs.chmod(file, 0o755);
     if (await hasJobs()) {
       shell.showItemInFolder(file);
@@ -195,7 +203,8 @@ async function launch() {
     main.close();
     const stillOpen = await reader.webContents.executeJavaScript('fetch("/api/papers").then(r=>r.ok)');
     if (!stillOpen || quitting) throw Error('Closing the library also closed a reader');
-    console.log('PIXNIX_DESKTOP_OK',version,process.platform,process.arch);
+    const format = process.platform === 'linux' ? await updates.linuxFormat(process.resourcesPath) : '';
+    console.log('PIXNIX_DESKTOP_OK',version,process.platform,process.arch,format);
     app.quit();
   }
 }

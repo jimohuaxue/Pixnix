@@ -5,9 +5,11 @@
 
 ## 桌面版下载
 
-[Windows x64](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-windows-x64.exe) · [Linux x64](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-linux-x64.AppImage) · [Mac 芯片版](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-mac-arm64.pkg) · [Mac Intel](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-mac-x64.pkg)
+[Windows x64](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-windows-x64.exe) · [Mac Apple Silicon](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-mac-arm64.pkg) · [Mac Intel](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-mac-x64.pkg)
 
-桌面版自带运行环境。Linux 下载后给 AppImage 添加执行权限再打开。Windows 未签名，macOS 未公证。请从 [Releases](https://github.com/jimohuaxue/Pixnix/releases/latest) 核对校验值。
+Linux x64：[Debian / Ubuntu · DEB](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-linux-x64.deb) · [Arch · PKG](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-linux-x64.pkg.tar.zst) · [AppImage](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-linux-x64.AppImage)
+
+桌面版自带运行环境。Windows 和 Linux 未签名，macOS 未公证。安装前请核对 [SHA256SUMS.txt](https://github.com/jimohuaxue/Pixnix/releases/latest/download/SHA256SUMS.txt)。[所有版本](https://github.com/jimohuaxue/Pixnix/releases) · [自动构建](https://github.com/jimohuaxue/Pixnix/actions/workflows/desktop.yml)
 
 在「设置 → 常规 → 检查更新」手动升级。首次使用桌面版会新建独立文献库。[安装与迁移](docs/desktop.md)
 
@@ -21,13 +23,14 @@ git clone https://github.com/jimohuaxue/Pixnix.git && cd Pixnix
 ./start.sh
 ```
 
-打开 [127.0.0.1:7331](http://127.0.0.1:7331/#/library)，拖入 PDF、BibTeX 或 RIS。首次启动是空库，不需要注册或配置模型。
+打开 [127.0.0.1:7331](http://127.0.0.1:7331/#/library)，拖入 PDF、BibTeX 或 RIS。小说和漫画可直接导入 EPUB、MOBI 或 CBZ。首次启动是空库，不需要注册或配置模型。
 
 ## 从一篇论文开始
 
 - **读原文** · 对照译文，框选图表，给关键段落划线、写批注。全文检索能跳回原页。
 - **看关系** · 打开「论文地图」，沿引用、同处被引或相似主题找相关工作。点击连线查看依据。
 - **写综述** · 把原文存成证据卡，勾选多篇论文的片段一起提问，按来源编号回查。支持导出 Markdown、Excel 和 Word 书目。
+- **整理书架** · 在首页点「AI 管理」，按主题给全库或所选条目建议分类和标签。先预览，再勾选应用，支持撤销。
 
 ![论文地图：用演示文献查看引用路径](docs/atlas.png)
 

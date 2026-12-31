@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Pixnix
+Comment=Read and organize papers, e-books and comics
+Comment[zh_CN]=管理文献，阅读论文、电子书和漫画
+Exec=pixnix
+Icon=pixnix
+Terminal=false
+Categories=Office;Viewer;
+StartupWMClass=Pixnix

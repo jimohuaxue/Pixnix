@@ -264,7 +264,7 @@ def translate_block(shelf, item, blocks, block, cfg, *, missing_only=False):
 
 
 def routes(app, shelf, plan):
-    from . import evidence, jobs, metadata_match, pdf_ask, research, vision
+    from . import evidence, jobs, library_ai, metadata_match, pdf_ask, research, vision
 
     profile = Path(os.environ.get("PIXNIX_MODEL_HOME") or shelf.profile).resolve()
     shared = profile != shelf.profile
@@ -281,6 +281,7 @@ def routes(app, shelf, plan):
     evidence.routes(app, shelf, config)
     research.routes(app, shelf, config)
     metadata_match.routes(app, config)
+    library_ai.routes(app, shelf, config)
     pdf_ask.routes(app, shelf, config)
     jobs.routes(app, shelf, config, plan)
 

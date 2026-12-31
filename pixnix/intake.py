@@ -226,6 +226,10 @@ def routes(app, shelf):
                 if not db.execute('DELETE FROM docs WHERE id=? AND pid=? AND part=\'main\'',
                                   (did, pid)).rowcount:
                     conflict('附件已变化，请手动核对。')
+            elif row['kind'] == 'library-ai':
+                from .library_ai import restore
+
+                restore(db, pid, payload)
             elif row['kind'] == 'enrich':
                 fields = payload['fields']
                 if any(paper.get(k) != value for k, value in fields.items()):
