@@ -43,3 +43,7 @@ backups/
 screenshots/
 review_assets/
 *.tsbuildinfo
+/desktop/runtime/
+/desktop/out/
+/desktop/.build/
+/release/

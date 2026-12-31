@@ -61,10 +61,11 @@ def routes(app, shelf):
     def run(text, *options):
         try:
             return subprocess.run(
-                [sys.executable, __file__, *options],
+                [sys.executable, '-B', __file__, *options],
                 input=text.encode(),
                 capture_output=True,
                 check=True,
+                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
                 timeout=12,
             ).stdout
         except (OSError, subprocess.SubprocessError) as exc:

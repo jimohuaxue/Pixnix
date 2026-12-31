@@ -4,6 +4,7 @@ import json
 import os
 import sqlite3
 import subprocess
+import sys
 import tempfile
 from contextlib import closing
 from pathlib import Path
@@ -132,8 +133,11 @@ def routes(app, shelf):
     @app.post("/api/storage/open")
     def show():
         try:
+            if sys.platform == 'win32':
+                os.startfile(str(shelf.home))
+                return {"opened": True}
             subprocess.run(
-                ["xdg-open", str(shelf.home)],
+                ["open" if sys.platform == 'darwin' else "xdg-open", str(shelf.home)],
                 timeout=8,
                 check=True,
                 stdout=subprocess.DEVNULL,

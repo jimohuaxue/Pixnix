@@ -11,6 +11,7 @@ import {
 import { api, fail, useDesk, type Preferences } from "./core";
 import CitationSettings from "./CitationSettings";
 import Appearance from "./Appearance";
+import DesktopUpdates from "./DesktopUpdates";
 import {resetPanes} from "./Split";
 import "./preferences.css";
 
@@ -102,6 +103,7 @@ function General({ value: v, edit }: PanelProps) {
   const [restored, reset] = useState(false);
   return (
     <>
+      <DesktopUpdates />
       <Appearance />
       <section>
         <h3>文献库</h3>

@@ -1,7 +1,7 @@
 """Serial document jobs. Results and progress survive closing the browser."""
-import fcntl
 import json
 import logging
+import sys
 import threading
 import time
 from collections import deque
@@ -14,6 +14,21 @@ from . import ai, preferences, storage, typeset, vision
 from .store import uid
 
 ACTIVE = ('queued', 'running', 'stopping')
+
+
+def _lock(lease):
+    if sys.platform == 'win32':
+        import msvcrt
+
+        lease.seek(0)
+        try:
+            msvcrt.locking(lease.fileno(), msvcrt.LK_NBLCK, 1)
+        except PermissionError as exc:
+            raise BlockingIOError from exc
+    else:
+        import fcntl
+
+        fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 class Start(BaseModel):
@@ -58,7 +73,7 @@ class Queue:
     def acquire(self):
         lease = (self.shelf.home / '.jobs.lock').open('a')
         try:
-            fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _lock(lease)
         except BlockingIOError:
             lease.close()
             return False

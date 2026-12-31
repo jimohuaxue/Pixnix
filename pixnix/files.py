@@ -1,7 +1,6 @@
 import hashlib
 import io
 import sqlite3
-import subprocess
 import threading
 import time
 from pathlib import Path
@@ -104,17 +103,20 @@ class Selection(BaseModel):
 
 
 def render_page(raw, number, scale=1800):
+    import pymupdf
+
     try:
-        p = subprocess.run(
-            ["pdftoppm", "-f", str(number), "-l", str(number), "-singlefile", "-scale-to", str(scale), "-png", "-"],
-            input=raw,
-            capture_output=True,
-            timeout=18,
-            check=True,
-        )
-    except (OSError, subprocess.SubprocessError):
+        with parser_lock, pymupdf.open(stream=raw, filetype='pdf') as pdf:
+            if not 1 <= number <= len(pdf):
+                raise ValueError
+            page = pdf[number - 1]
+            # Match the original page preview's MediaBox, including rotation.
+            media = page.mediabox
+            page.set_cropbox(pymupdf.Rect(media.x0, 0, media.x1, media.height))
+            ratio = scale / max(page.rect.width, page.rect.height)
+            return page.get_pixmap(matrix=pymupdf.Matrix(ratio, ratio)).tobytes('png')
+    except (ValueError, RuntimeError, ZeroDivisionError, pymupdf.FileDataError):
         raise ValueError("不能预览，请直接打开 PDF 文件") from None
-    return p.stdout
 
 
 def parse_file(raw, name):

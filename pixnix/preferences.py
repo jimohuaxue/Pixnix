@@ -45,14 +45,17 @@ class Preferences(BaseModel):
 
 
 def atomic_text(path: Path, text: str):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        tmp = Path(f.name)
-        try:
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+            tmp = Path(f.name)
             f.write(text.encode())
             f.flush()
             os.fsync(f.fileno())
-            tmp.replace(path)
-        finally:
+        # Windows requires closing the temporary file before renaming it.
+        tmp.replace(path)
+    finally:
+        if tmp is not None:
             tmp.unlink(missing_ok=True)
 
 

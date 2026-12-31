@@ -3,9 +3,17 @@
 <p align="center"><strong>读论文，沿着引用找到下一篇。</strong></p>
 <p align="center">本地文献库 · 双语 PDF 阅读 · 论文关系图 · 可选 AI</p>
 
-## 三步启动
+## 桌面版下载
 
-Linux 上准备好 Git、[uv](https://docs.astral.sh/uv/)、Node.js 22.13+、npm 和 Poppler（`pdftoppm`）。
+[Windows x64](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-windows-x64.exe) · [Linux x64](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-linux-x64.AppImage) · [Mac 芯片版](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-mac-arm64.pkg) · [Mac Intel](https://github.com/jimohuaxue/Pixnix/releases/latest/download/Pixnix-mac-x64.pkg)
+
+桌面版自带运行环境。Linux 下载后给 AppImage 添加执行权限再打开。Windows 未签名，macOS 未公证。请从 [Releases](https://github.com/jimohuaxue/Pixnix/releases/latest) 核对校验值。
+
+在「设置 → 常规 → 检查更新」手动升级。首次使用桌面版会新建独立文献库。[安装与迁移](docs/desktop.md)
+
+## 从源码启动 Web 版
+
+Linux 上准备好 Git、[uv](https://docs.astral.sh/uv/)、Node.js 22.13+ 和 npm。
 
 ```bash
 git clone https://github.com/jimohuaxue/Pixnix.git && cd Pixnix
