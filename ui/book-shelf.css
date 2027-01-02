@@ -1,0 +1,42 @@
+.bookshelf .listing { border: none; background: transparent; }
+.bookshelf .tablehead { padding: 0 6px; height: auto; min-height: 40px; gap: 10px; background: none; border: 0; }
+.bookshelf .shelf { padding-block: 20px 0; }
+.bookGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(138px,1fr));
+  gap: 26px clamp(18px,2.5vw,38px);
+  padding: 12px 12px 36px;
+  align-content: start;
+  align-items: start;
+}
+.bookTile { min-width: 0; position: relative; }
+.bookTile input[type=checkbox] { position: absolute; width: 18px; height: 18px; top: 7px; left: 7px; opacity: 0; margin: 0; }
+.bookTile:is(:hover,:focus-within,.checked) input[type=checkbox], .bookGrid:has(:checked) input[type=checkbox] { opacity: 1; }
+.bookTile .openBook { display: block; width: 100%; text-align: left; padding: 0; border: none; white-space: normal; }
+.bookTile .openBook:hover { background: none; color: var(--link); }
+.openBook b, .bookJacket b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.openBook > b { margin-top: 10px; min-height: 3em; font-size: 15px; line-height: 1.5; }
+.bookCover {
+  display: block; position: relative; width: 100%; aspect-ratio: 2/3; overflow: hidden;
+  border-radius: 3px 7px 7px 3px; box-shadow: 0 5px 12px #0002, 0 1px 3px #0003;
+}
+.bookCover:after { content: ''; position: absolute; inset: 0; box-shadow: inset 4px 0 3px #0002; pointer-events: none; }
+.bookTile.checked .bookCover, .openBook:is(:focus-visible,:hover) .bookCover { outline: 2px solid var(--brand); outline-offset: 3px; }
+.bookCover img { display:block; width:100%; height:100%; object-fit:cover; }
+.bookJacket { display:flex; flex-direction:column; gap:12px; height:100%; padding:14% 12%; color:white; }
+.bookJacket b { font: 600 1.35em/1.5 var(--serif); -webkit-line-clamp:4; }
+.bookJacket small { margin-top:auto; color:#fffd; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.bookTile .row { gap: 0; }
+.bookTile .row button { color: var(--muted); min-height: 32px; }
+.bookTile .row button:hover { color: var(--ink); }
+.bookshelf .detail { position:fixed; inset:var(--head) 0 0 auto; z-index:41; width:min(96vw,380px); box-shadow:var(--shadow); }
+.bookshelf .closeDetail { display:inline-flex; }
+.bookshelf .detailmask { display:block; position:fixed; inset:var(--head) 0 0; background:var(--mask); z-index:40; }
+@media (max-width: 620px) {
+  .bookGrid { grid-template-columns: repeat(auto-fill,minmax(120px,1fr)); gap: 20px 16px; padding: 8px; }
+  .bookTile .row button { min-height:44px; min-width:44px; }
+  .bookTile input[type=checkbox] { opacity:1; }
+  .bookshelf .libtitle { flex-wrap:wrap; }
+  .bookshelf .libtitle > div { flex-basis: 50%; }
+}
+@media (pointer: coarse) { .bookTile input[type=checkbox] { opacity:1; } }

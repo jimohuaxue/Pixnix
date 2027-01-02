@@ -19,6 +19,8 @@ Fraction = Annotated[float, Field(ge=0, le=1)]
 
 class Annotation(BaseModel):
     block: str
+    bookmark: bool = False
+    bookOffset: Fraction = 0
     pdfPage: int | None = Field(None, ge=1)
     pdfRects: list[tuple[Fraction, Fraction, Fraction, Fraction]] = Field(default_factory=list, max_length=1500)
     side: Literal["en", "zh"] = "en"

@@ -16,6 +16,9 @@ import {
   Modal,
   useDesk,
   filetypes,
+  bookTypes,
+  bookFile,
+  onShelf,
   pretty,
   Busy,
   publicationTypes,
@@ -32,6 +35,7 @@ import Research from "./Research";
 import { CoverField, coverPayload, type CoverChoice } from "./Journal";
 import MetadataMatch from "./MetadataMatch";
 import { importFiles } from "./importFiles";
+import { bookFolders } from "./BookShelf";
 import Intake, { doi, Enrich } from "./Intake";
 
 export default function Dialogs({ modal: m }: { modal: Popup }) {
@@ -52,7 +56,7 @@ export default function Dialogs({ modal: m }: { modal: Popup }) {
     preferences: "设置",
     notebook: "Typst 笔记",
     cite: "引用与导出",
-    add: "添加文献",
+    add: m.bookCollection !== undefined ? "导入电子书" : "添加文献",
     attach: m.part === "supp" ? "添加补充材料" : m.part === "version" ? "添加正文版本" : "添加论文正文",
     meta: m.capture ? "核对网页题录" : "编辑题录",
     related: "相关文献",
@@ -79,7 +83,7 @@ export default function Dialogs({ modal: m }: { modal: Popup }) {
 }
 function Import({ modal: m }: { modal: Popup }) {
   const [tab, set] = useState("本地文件"),
-    [folder, group] = useState(m.collection || ""),
+    [folder, group] = useState(m.bookCollection ?? m.collection ?? ""),
     [label, setLabel] = useState(""),
     [source, setSource] = useState(""),
     [work, busy] = useState(""),
@@ -87,11 +91,17 @@ function Import({ modal: m }: { modal: Popup }) {
     [over, drag] = useState(false);
   const { refresh, pop, toast, read, projects } = useDesk(),
     att = m.kind === "attach",
+    shelf = m.bookCollection !== undefined,
     input = useRef<HTMLInputElement>(null);
   async function upload(files: FileList | null) {
     if (!files?.length || work) return;
     err("");
     const all = Array.from(files);
+    if (shelf && all.some(f => !bookFile(f.name))) {
+      err("书架支持 EPUB、MOBI 和 CBZ，其他文件请从文献库导入。");
+      if (input.current) input.current.value = "";
+      return;
+    }
     const pdfs = att ? [] : all.filter(f => /\.pdf$/i.test(f.name));
     const others = all.filter(f => !pdfs.includes(f));
     if (pdfs.length && !others.length) {
@@ -104,7 +114,7 @@ function Import({ modal: m }: { modal: Popup }) {
       busy,
       att ? { pid: m.paper!.id, part: m.part!, label, source,
         expectedMain: m.paper!.docs.find(d => d.part === "main")?.id } : undefined,
-      [], m.project,
+      [], m.project, shelf ? folder : "",
     );
     busy("");
     if (input.current) input.current.value = "";
@@ -123,7 +133,8 @@ function Import({ modal: m }: { modal: Popup }) {
     else {
       pop(null);
       toast(info);
-      if (last && files.length === 1 && !att) read(last);
+      if (last && !att && all.every(f => bookFile(f.name))) m.booksAdded?.();
+      if (last && all.length === 1 && !att && !shelf) read(last);
       if (att && m.paper && location.hash.startsWith("#/read/")) {
         const fresh = await api<Paper>("papers/" + m.paper.id);
         const did = fresh.docs.find(d => d.part === m.part && !m.paper!.docs.some(old => old.id === d.id))?.id;
@@ -137,7 +148,7 @@ function Import({ modal: m }: { modal: Popup }) {
   return (
     <div className="stack">
       {m.project && <p className="info">新文献加入项目：{projects.find(p => p.id === m.project)?.name}</p>}
-      {!att && (
+      {!att && !shelf && (
         <div className="tabs">
           {["本地文件", "DOI / 关键词", "手动录入"].map((t) => (
             <button
@@ -187,14 +198,14 @@ function Import({ modal: m }: { modal: Popup }) {
             <UploadCloud />
             <b>拖放文件到这里，或点击选择</b>
             <span>
-              PDF · EPUB · MOBI · CBZ · DOCX · TXT · Markdown · HTML{!att && " · BibTeX · RIS"}
+              {shelf ? "EPUB · MOBI · CBZ" : <>PDF · EPUB · MOBI · CBZ · DOCX · TXT · Markdown · HTML{!att && " · BibTeX · RIS"}</>}
             </span>
           </button>
           <input
             type="file"
             ref={input}
             hidden
-            accept={filetypes + (att ? "" : ",.ris,.bib")}
+            accept={shelf ? bookTypes : filetypes + (att ? "" : ",.ris,.bib")}
             multiple={!att}
             onChange={(e) => upload(e.target.files)}
           />
@@ -202,18 +213,18 @@ function Import({ modal: m }: { modal: Popup }) {
             <p className="info">将关联到《{m.paper!.title}》，不更改源文件。</p>
           ) : (
             <label className="field">
-              文献分类
+              {shelf ? "书籍分类" : "文献分类"}
               <input
                 list="folders"
-                placeholder="未分类，可输入多级路径"
+                placeholder={shelf ? "例如：小说、武侠、漫画" : "未分类，可输入多级路径"}
                 value={folder}
                 onChange={(e) => group(e.target.value)}
               />
-              <Folders />
+              <Folders books={shelf}/>
             </label>
           )}
           <p className="note">
-            {!att && "PDF 会先进入智能收件箱；其他格式直接入库。"}
+            {!att && !shelf && "PDF 会先进入智能收件箱；电子书进入独立书架。"}
             电子书支持未加密的 EPUB（含 .equb）、MOBI 和 CBZ 漫画。文件保存在本机，扫描版需 OCR 才能划词。单个文件上限 95 MB。
           </p>
           {work && <Busy text={work} />}
@@ -223,11 +234,11 @@ function Import({ modal: m }: { modal: Popup }) {
     </div>
   );
 }
-function Folders() {
-  const { folders } = useDesk();
+function Folders({ books = false }: {books?: boolean}) {
+  const { folders, papers } = useDesk();
   return (
     <datalist id="folders">
-      {folders.map((f) => (
+      {(books ? bookFolders(papers) : folders).map((f) => (
         <option key={f} value={f} />
       ))}
     </datalist>
@@ -312,7 +323,7 @@ function Metadata({ paper: p, folder, project, capture }: {
         {label}
         <input
           name={k}
-          list={k === "collection" ? "folders" : k === "journal" && (!values.itemType || values.itemType === "journal") ? "journalNames" : undefined}
+          list={k === "collection" || k === "bookCollection" ? "folders" : k === "journal" && (!values.itemType || values.itemType === "journal") ? "journalNames" : undefined}
           value={String(values[k] || "")}
           placeholder={hint}
           required={k === "title"}
@@ -399,8 +410,8 @@ function Metadata({ paper: p, folder, project, capture }: {
           {field("impactYear", "IF 统计年份", false, "YYYY，与论文年份无关")}
           {field("impactSource", "IF 来源（选填）", true, "例如 JCR 或期刊官网链接")}
         </>}
-        {field("collection", "分类", false, "选择分类或输入多级路径")}
-        <Folders />
+        {p && onShelf(p) ? field("bookCollection", "书籍分类", false, "选择或输入书籍分类") : field("collection", "分类", false, "选择分类或输入多级路径")}
+        <Folders books={p && onShelf(p)} />
         {field("tags", "标签", false, "用逗号分隔")}
         <label className="field full">
           摘要

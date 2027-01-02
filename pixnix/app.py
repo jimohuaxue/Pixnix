@@ -65,6 +65,7 @@ def create_app(home=None):
             "/api/metadata-match/preview",
             "/api/metadata-match/pick",
             "/api/library-ai/suggest",
+            "/api/library-ai/chat",
         }:
             token = preferences.active.set(preferences.read(shelf.profile))
             try:

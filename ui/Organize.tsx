@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { useId, useState, useEffect, type FormEvent } from "react";
 import {
   ChevronRight,
   FolderClosed,
@@ -23,12 +23,14 @@ export function Categories({
   scope,
   choose,
   onDropFiles,
+  papers,
 }: {
+  papers: Paper[];
   scope: string;
   choose: (filter: string) => void;
   onDropFiles: (files: File[], target: string) => void;
 }) {
-  const { folders, papers, refresh } = useDesk();
+  const { folders, refresh } = useDesk();
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [dialog, open] = useState<{
     old: string;
@@ -251,6 +253,7 @@ const parseTags = (s: string) => [
 ];
 export function TagEditor({ paper }: { paper: Paper }) {
   const { edit, toast, papers } = useDesk();
+  const suggestions = useId();
   const [text, set] = useState(""),
     [saving, busy] = useState(false);
   async function save(tags: string[]) {
@@ -294,7 +297,7 @@ export function TagEditor({ paper }: { paper: Paper }) {
           value={text}
           onChange={(e) => set(e.target.value)}
           placeholder="添加标签，回车确认"
-          list="known-tags"
+          list={suggestions}
           disabled={saving}
         />
         <button
@@ -305,7 +308,7 @@ export function TagEditor({ paper }: { paper: Paper }) {
           <Plus />
         </button>
       </form>
-      <datalist id="known-tags">
+      <datalist id={suggestions}>
         {[...new Set(papers.flatMap((p) => p.tags))]
           .filter((t) => !paper.tags.includes(t))
           .map((t) => (

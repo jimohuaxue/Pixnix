@@ -34,6 +34,25 @@ def capture(base, item):
     return base + '#/capture/' + quote(json.dumps(item, ensure_ascii=False),safe='')
 
 
+def test_already_consumed_capture_ignores_delayed_hash_event(request):
+    page = request.getfixturevalue('browser_page')
+    base = page.url.split('#')[0]
+    url = capture(base, {'title': 'Pending handoff', 'url': 'https://example.org/paper'})
+    # The initial load may consume the capture before the browser dispatches
+    # its queued fragment event. At that point the current URL is the library.
+    page.goto(url)
+    dialog = page.get_by_role('dialog')
+    expect(dialog).to_be_visible()
+    assert page.url == base+'#/library'
+    page.evaluate('''url => {
+        window.dispatchEvent(new HashChangeEvent('hashchange', {newURL:url, oldURL:location.href}));
+        return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    }''', url)
+    expect(dialog.locator('[name=title]')).to_have_value('Pending handoff', timeout=1200)
+    page.keyboard.press('Escape')
+    assert len(page.request.get(base+'api/papers').json()) == 1
+
+
 def test_capture_is_editable_explicit_and_deduplicated(request):
     p = request.getfixturevalue('browser_page')
     base = p.url.split('#')[0]

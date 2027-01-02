@@ -64,6 +64,7 @@ class Paper(BaseModel):
     abstract: str = ""
     favorite: bool = False
     collection: str = ""
+    bookCollection: str = ""
     tags: list[str] = Field(default_factory=list, max_length=100)
     status: str = Field("未读", pattern="^(未读|在读|已读)$")
 
@@ -83,7 +84,7 @@ class Paper(BaseModel):
             self.year = self.published[:4]
         return self
 
-    @field_validator("collection")
+    @field_validator("collection", "bookCollection")
     @classmethod
     def validate_path(cls, value):
         return clean_path(value)

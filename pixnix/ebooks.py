@@ -3,21 +3,24 @@
 import io
 import posixpath
 import re
+import struct
 import xml.etree.ElementTree as ET
+import zlib
 from collections import Counter
 from html.parser import HTMLParser
 from itertools import pairwise
 from pathlib import Path
 from struct import unpack_from
+from types import SimpleNamespace
 from urllib.parse import unquote
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 SUFFIXES = ('.cbz', '.epub', '.equb', '.mobi')
 _MIB = 1024 * 1024
 _MAX_TEXT = 16 * _MIB
-_MAX_IMAGE = 20 * _MIB
+MAX_IMAGE = 20 * _MIB
 _MAX_PIXELS = 32_000_000
 _IMAGE_TYPES = {'JPEG': 'jpg', 'PNG': 'png', 'GIF': 'gif', 'WEBP': 'webp'}
 # Include common unsupported page formats so a mixed comic fails explicitly
@@ -26,9 +29,19 @@ _IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.jfif', '.png', '.gif', '.webp', '.avif',
                      '.tiff', '.jxl', '.heic', '.svg')
 
 
+def _check_image(image, previous_pixels=0):
+    width, height = image.size
+    pixels = width * height
+    if pixels > _MAX_PIXELS or max(width, height) > 32768 or previous_pixels + pixels > 2_000_000_000:
+        raise ValueError('电子书图片像素过多。')
+    if getattr(image, 'is_animated', False):
+        raise ValueError('电子书暂不支持动画图片。')
+
+
 class _Book:
     def __init__(self):
         self.title = self.authors = self.publisher = self.date = ''
+        self.cover_offset = 0
         self.blocks = []
         self.counts = Counter()
         self.images = {}
@@ -48,15 +61,12 @@ class _Book:
         if self.counts['figure'] >= 2000:
             raise ValueError('电子书图片过多。')
         if key not in self.figures:
-            data = read(key, _MAX_IMAGE)
+            data = read(key, MAX_IMAGE)
             try:
                 with Image.open(io.BytesIO(data), formats=tuple(_IMAGE_TYPES)) as image:
+                    _check_image(image, self.pixels)
                     width, height = image.size
                     self.pixels += width * height
-                    if width * height > _MAX_PIXELS or max(width, height) > 32768 or self.pixels > 2_000_000_000:
-                        raise ValueError('电子书图片像素过多。')
-                    if getattr(image, 'is_animated', False):
-                        raise ValueError('电子书暂不支持动画图片。')
                     image.load()
                     name = f'img-{len(self.images) + 1}.{_IMAGE_TYPES[image.format]}'
             except (OSError, Image.DecompressionBombError, SyntaxError):
@@ -217,7 +227,7 @@ def _relative(base, ref):
     return '' if path == '..' or path.startswith('../') else path
 
 
-def _epub(book, archive):
+def _epub_package(archive):
     if 'META-INF/encryption.xml' in archive.names:
         raise ValueError('不支持加密或带 DRM 的 EPUB。')
     container = archive.xml('META-INF/container.xml')
@@ -225,7 +235,44 @@ def _epub(book, archive):
     if root is None:
         raise ValueError('EPUB 缺少根文件。')
     opf = _relative('', root.get('full-path', ''))
-    package = archive.xml(opf)
+    return opf, archive.xml(opf)
+
+
+def _epub_cover(archive):
+    opf, package = _epub_package(archive)
+    ids = {meta.get('content', '').strip() for meta in package.findall('{*}metadata/{*}meta')
+           if meta.get('name', '').strip().lower() == 'cover'} - {''}
+    cover = ''
+    for item in package.findall('{*}manifest/{*}item'):
+        declared = 'cover-image' in item.get('properties', '').split()
+        if not declared and item.get('id') not in ids:
+            continue
+        name = _relative(opf, item.get('href', ''))
+        if name in archive.names:
+            cover = name
+            if declared:
+                break
+    if not cover:
+        guide = package.find('{*}guide/{*}reference[@type="cover"]')
+        if guide is None:
+            return None
+        cover = _relative(opf, guide.get('href', ''))
+    if not cover or cover not in archive.names:
+        return None
+    # A guide may name a page. Follow one local image reference, never render XML.
+    if cover.lower().endswith(('.xhtml', '.html', '.htm', '.svg')):
+        for element in archive.xml(cover).iter():
+            if element.tag.rsplit('}', 1)[-1] in ('img', 'image'):
+                ref = element.get('src') or element.get('href') or element.get('{http://www.w3.org/1999/xlink}href', '')
+                name = _relative(cover, ref)
+                if name in archive.names:
+                    return archive.read(name, MAX_IMAGE)
+        return None
+    return archive.read(cover, MAX_IMAGE)
+
+
+def _epub(book, archive):
+    opf, package = _epub_package(archive)
     metadata = package.find('{*}metadata')
     if metadata is not None:
         book.title = _clean(metadata.findtext('{*}title') or '')
@@ -354,6 +401,8 @@ def _mobi_metadata(book, head, header_end, encoding):
         kind, length = unpack_from('>II', head, pos)
         if length < 8 or pos + length > end:
             raise ValueError('MOBI 扩展记录长度错误。')
+        if kind == 201 and length == 12:
+            book.cover_offset, = unpack_from('>I', head, pos + 8)
         if kind in (100, 101, 106, 503):
             value = _clean(head[pos + 8:pos + length].decode(encoding).strip('\0'))
             if kind == 100:
@@ -368,13 +417,14 @@ def _mobi_metadata(book, head, header_end, encoding):
     book.authors = '; '.join(authors)
 
 
-def _mobi(book, raw):
+def _mobi(book, raw, *, cover_only=False):
     if len(raw) < 78 or raw[60:68] != b'BOOKMOBI':
         raise ValueError('不是有效的 MOBI 电子书。')
-    count, = unpack_from('>H', raw, 76)
+    count, = unpack_from('>H', raw[76:78])
     if count < 2 or 78 + 8 * count > len(raw):
         raise ValueError('MOBI 记录表损坏。')
-    offsets = [unpack_from('>I', raw, 78 + 8 * i)[0] for i in range(count)] + [len(raw)]
+    table = raw[78:78 + 8 * count]
+    offsets = [unpack_from('>I', table, 8 * i)[0] for i in range(count)] + [len(raw)]
     if offsets[0] < 78 + 8 * count or any(a > b for a, b in pairwise(offsets)):
         raise ValueError('MOBI 记录位置错误。')
 
@@ -400,6 +450,13 @@ def _mobi(book, raw):
     if not encoding:
         raise ValueError('仅支持 UTF-8 或 Windows-1252 编码的 MOBI。')
     _mobi_metadata(book, head, header_end, encoding)
+    first, = unpack_from('>I', head, 108)
+    if cover_only:
+        # EXTH 201 is relative to the first image, not a text recindex.
+        if ntext < first < count:
+            index = first + book.cover_offset
+            return record(index if index < count else first, MAX_IMAGE)
+        return None
     if not book.title:
         book.title = _clean(raw[:32].split(b'\0', 1)[0].decode(encoding, errors='ignore'))
     flags = unpack_from('>H', head, 242)[0] if header_end >= 244 else 0
@@ -415,8 +472,6 @@ def _mobi(book, raw):
     if len(text) < size:
         raise ValueError('MOBI 正文不完整。')
 
-    first, = unpack_from('>I', head, 108)
-
     def image(attrs):
         if 'recindex' not in attrs:
             return
@@ -429,6 +484,38 @@ def _mobi(book, raw):
         book.image(index, record, _clean(attrs.get('alt') or ''))
 
     _Text(book, image).parse(text[:size].decode(encoding))
+
+
+def _thumbnail(data):
+    if not data or len(data) > MAX_IMAGE:
+        return None
+    with Image.open(io.BytesIO(data), formats=tuple(_IMAGE_TYPES)) as image:
+        _check_image(image)
+        image.thumbnail((320, 320), Image.Resampling.LANCZOS)
+        rgba = ImageOps.exif_transpose(image).convert('RGBA')
+        flat = Image.new('RGB', rgba.size, 'white')
+        flat.paste(rgba, mask=rgba.getchannel('A'))
+        out = io.BytesIO()
+        flat.save(out, 'JPEG', quality=85)
+        return out.getvalue()
+
+
+def book_cover(raw, suffix=None):
+    """Best-effort preview from an original book BLOB or a saved raster asset."""
+    try:
+        if suffix is None:
+            return _thumbnail(raw)
+        if suffix == '.mobi':
+            return _thumbnail(_mobi(_Book(), raw, cover_only=True))
+        # sqlite3.Blob supports random access but lacks ZipFile's seekable() method.
+        # Read only the package and cover, not the spine or the entire original BLOB.
+        source = SimpleNamespace(read=raw.read, seek=raw.seek, tell=raw.tell, seekable=lambda: True)
+        with ZipFile(source) as archive:
+            return _thumbnail(_epub_cover(_Archive(archive)))
+    except (BadZipFile, zlib.error, struct.error, OSError, ValueError, LookupError,
+            SyntaxError, RuntimeError, EOFError, OverflowError, Image.DecompressionBombError):
+        # Optional metadata and out-of-spine images weren't validated on import.
+        return None
 
 
 def extract_book(raw, filename):

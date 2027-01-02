@@ -370,6 +370,38 @@
 .iconcol button {
   color: var(--muted);
 }
+.iconcol button[aria-expanded="true"] {
+  color: var(--link);
+  background: var(--hover);
+}
+.paperMenu {
+  position: fixed;
+  z-index: 50;
+  display: grid;
+  width: min(192px, 100vw - 16px);
+  padding: 5px;
+  background: var(--layer);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: var(--shadow);
+}
+.paperMenu [role="menuitem"] {
+  justify-content: flex-start;
+  gap: 10px;
+  padding-inline: 11px;
+  min-height: 35px;
+  outline-offset: -2px;
+}
+.paperMenu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 6px;
+}
+@media (max-width: 620px), (pointer: coarse) {
+  .paperMenu [role="menuitem"] {
+    min-height: 44px;
+  }
+}
 .detail {
   flex: none;
   width: clamp(300px, 23vw, 390px);

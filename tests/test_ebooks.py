@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
 from pixnix.app import create_app
+from pixnix.files import attach
 from pixnix.store import Shelf
 
 
@@ -74,7 +75,7 @@ def epub(*, first=None, **extra):
     })
 
 
-def mobi(compression=2, *, encryption=0, trailers=False, body=None):
+def mobi(compression=2, *, encryption=0, trailers=False, body=None, cover=None):
     # Split a UTF-8 character across records. The second record exercises both
     # PalmDOC's space + letter shorthand and an overlapping distance-2 copy.
     start = '<html><body><h1>第一章 归航</h1><p>小船穿过云'.encode()
@@ -99,10 +100,14 @@ def mobi(compression=2, *, encryption=0, trailers=False, body=None):
         struct.pack_into('>H', head, 242, 3)
     author = '周林'.encode()
     extra = struct.pack('>4sIIII', b'EXTH', 20 + len(author), 1, 100, 8 + len(author)) + author
+    if cover is not None:
+        extra = struct.pack('>4sIIIII', b'EXTH', 24, 1, 201, 12, cover)
     extra += b'\0' * (-len(extra) % 4)
     title = '云海航线'.encode()
     struct.pack_into('>II', head, 84, len(head) + len(extra), len(title))
     records = [head + extra + title, *text, b'index', _panel(1, 'JPEG')]
+    if cover is not None:
+        records.append(_panel(10))
     pdb = bytearray(78)
     pdb[:4] = b'Sky!'
     pdb[60:68] = b'BOOKMOBI'
@@ -134,6 +139,154 @@ def _image(api, doc, block):
     return api.get(f"/api/docs/{doc['id']}/image/{block['img']}").raise_for_status()
 
 
+def _cover_epub(properties='cover-image', href='../front%20art.png#cover', *, meta='', art=None,
+                first='<p>Text</p>', **extra):
+    opf = f'''<package xmlns="http://www.idpf.org/2007/opf">
+        <metadata>{meta}</metadata>
+        <manifest>
+          <item id="a" href="Text/02%20first.xhtml" media-type="application/xhtml+xml"/>
+          <item id="unique" href="{href}" media-type="image/png" properties="{properties}"/>
+        </manifest><spine><itemref idref="a"/></spine></package>'''
+    return epub(first=first, **{'OEBPS/book.opf': opf, 'front art.png': _panel(1) if art is None else art, **extra})
+
+
+def _check_cover(api, did, color):
+    response = api.get(f'/api/docs/{did}/book-cover')
+    assert response.status_code == 200
+    assert response.headers['content-type'] == 'image/jpeg'
+    with Image.open(io.BytesIO(response.content)) as image:
+        assert image.format == 'JPEG' and max(image.size) <= 320
+        assert image.width / image.height == pytest.approx(640 / 880, abs=.01)
+        assert image.getpixel((5, 5)) == pytest.approx(color, abs=4)
+
+
+@pytest.mark.parametrize('extension,properties,meta', [
+    ('epub', 'other cover-image', ''), ('EQUB', '', '<meta name="cover" content="unique"/>'),
+])
+def test_declared_cover_outside_spine_beats_first_figure(api, extension, properties, meta):
+    raw = _cover_epub(properties, meta=meta, first='<img src="../Art/moon.png"/>')
+    paper = _upload(api, 'edition.' + extension, raw).raise_for_status().json()
+    doc, = _detail(api, paper)
+    figure, = doc['blocks']
+    assert _image(api, doc, figure).content == _panel(10)
+    _check_cover(api, doc['id'], (165, 218, 224))
+    assert api.get(f"/api/docs/{doc['id']}/file").content == raw
+    assert _detail(api, paper) == [doc] and api.get('/api/papers').json() == [paper]
+    api.delete(f"/api/papers/{paper['id']}").raise_for_status()
+    assert api.get(f"/api/docs/{doc['id']}/book-cover").status_code == 404
+
+
+def test_epub2_guide_uses_only_local_raster_in_cover_page(api):
+    raw = epub(**{
+        'OEBPS/book.opf': '''<package version="2.0"><manifest>
+            <item id="a" href="Text/01.xhtml" media-type="application/xhtml+xml"/>
+            <item id="front" href="Text/intro.xhtml" media-type="application/xhtml+xml"/>
+            </manifest><spine><itemref idref="a"/></spine>
+            <guide><reference type="cover" href="Text/intro.xhtml#page"/></guide></package>''',
+        'OEBPS/Text/intro.xhtml': '''<html><body><img src="https://invalid.example/art"/>
+            <svg xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="../Art/sun%20rise.jpg"/>
+            </svg></body></html>''',
+    })
+    paper = _upload(api, 'edition.epub', raw).raise_for_status().json()
+    _check_cover(api, paper['docs'][0]['id'], (255, 197, 148))
+
+
+@pytest.mark.parametrize('name,raw,color', [
+    ('comic.CBZ', cbz(), (165, 218, 224)),
+    ('story.epub', epub(), (255, 197, 148)),
+    ('story.equb', _cover_epub(art=b'not a PNG', first='<img src="../Art/moon.png"/>'), (35, 52, 90)),
+    ('novel.mobi', mobi(), (165, 218, 224)),
+], ids=['comic', 'first-in-spine', 'bad-declaration', 'mobi'])
+def test_first_reading_image_is_cover_fallback(api, name, raw, color):
+    paper = _upload(api, name, raw).raise_for_status().json()
+    _check_cover(api, paper['docs'][0]['id'], color)
+
+
+@pytest.mark.parametrize('offset,color', [(1, (35, 52, 90)), (0xffffffff, (165, 218, 224))])
+def test_mobi_cover_record_need_not_be_in_text(api, offset, color):
+    raw = mobi(cover=offset, body='<p>Only text</p>')
+    paper = _upload(api, 'novel.mobi', raw).raise_for_status().json()
+    did = paper['docs'][0]['id']
+    _check_cover(api, did, color)
+    assert api.get(f'/api/docs/{did}/file').content == raw
+
+
+def test_legacy_assets_follow_block_order_without_an_original(api, tmp_path):
+    shelf = Shelf(tmp_path)
+    with shelf.db(True) as db:
+        pid = shelf.save(db, {'title': 'Panels', 'itemType': 'book'})['id']
+        blocks = [{'id': 'start', 'kind': 'heading', 'en': 'Start'},
+                  {'id': 'b1', 'kind': 'figure', 'img': 'z.jpg'}, {'id': 'b2', 'kind': 'figure', 'img': 'a.jpg'}]
+        did = attach(db, pid, 'main', 'comic.cbz', None, {'blocks': blocks}, {'z.jpg': _panel(1), 'a.jpg': _panel(2)})
+    _check_cover(api, did, (165, 218, 224))
+
+
+def test_no_assets_skips_even_corrupt_saved_blocks(api, tmp_path):
+    paper = _upload(api, 'text.epub', _cover_epub('')).raise_for_status().json()
+    did = paper['docs'][0]['id']
+    with Shelf(tmp_path).db(True) as db:
+        db.execute('UPDATE docs SET blocks=? WHERE id=?', ('invalid', did))
+    assert api.get(f'/api/docs/{did}/book-cover').status_code == 204
+
+
+def test_cover_rejects_unsafe_or_absent_art_in_existing_books(api, tmp_path):
+    wide = io.BytesIO()
+    Image.new('L', (33000, 1)).save(wide, 'PNG')
+    animated = io.BytesIO()
+    Image.new('L', (16, 16)).save(animated, 'GIF', save_all=True, append_images=[Image.new('L', (16, 16), 255)])
+    # Bypass import validation to exercise the preview boundary on legacy data.
+    samples = {
+        'absent.epub': _cover_epub(''),
+        'remote.epub': _cover_epub(href='https://invalid.example/front.png'),
+        'unc.equb': _cover_epub(href='//invalid.example/front.png'),
+        'uri.epub': _cover_epub(href='file%3A///front%20art.png'),
+        'escape.epub': _cover_epub(href='../%2e%2e/front%20art.png'),
+        'traversal.epub': _cover_epub(**{'../bad': b''}),
+        'entity.epub': _cover_epub(**{'OEBPS/book.opf': '<!DOCTYPE a [<!ENTITY a "x">]><package/>'}),
+        'broken.epub': b'not a ZIP',
+        'active.epub': _cover_epub(art=b'<svg><script>alert(1)</script></svg>'),
+        'animated.epub': _cover_epub(art=animated.getvalue()),
+        'wide.epub': _cover_epub(art=wide.getvalue()),
+        'locked.mobi': mobi(encryption=2),
+        'invalid.mobi': mobi()[:90],
+        'other.txt': _cover_epub(),
+    }
+    shelf = Shelf(tmp_path)
+    for name, raw in samples.items():
+        with shelf.db(True) as db:
+            pid = shelf.save(db, {'title': name, 'itemType': 'book'})['id']
+            did = attach(db, pid, 'main', name, raw, {'blocks': [{'id': 'b-1', 'kind': 'text', 'en': 'Text'}]})
+        result = api.get(f'/api/docs/{did}/book-cover')
+        assert result.status_code == 204 and result.content == b'', name
+        assert api.get(f'/api/docs/{did}/file').content == raw
+
+
+def test_attaching_first_book_moves_existing_folder_to_shelf(api):
+    record = api.post('/api/papers', json={'title':'Collected', 'collection':'经典'}).raise_for_status().json()
+    result = _upload(api, 'story.epub', epub(), pid=record['id']).raise_for_status().json()
+    assert result['bookCollection'] == '经典' and result['collection'] == ''
+    assert api.request('DELETE', '/api/collections', json={'path':'经典'}).is_success
+
+
+def test_legacy_book_collection_survives_upgrade_and_move(api, tmp_path):
+    item = _upload(api, 'story.EQUB', epub()).raise_for_status().json()
+    shelf = Shelf(tmp_path)
+    with shelf.db(True) as db:
+        db.execute("INSERT INTO collections VALUES('经典')")
+        db.execute("UPDATE papers SET meta=json_remove(json_set(meta,'$.collection','经典'),'$.bookCollection') WHERE id=?",
+                   (item['id'],))
+    with TestClient(create_app(tmp_path), base_url='http://localhost:7331', headers={'X-Pixnix': '1'}) as restarted:
+        path = '/api/papers/'+item['id']
+        assert restarted.get(path).json().get('bookCollection') == '经典'
+        assert restarted.request('DELETE', '/api/collections', json={'path':'经典'}).is_success
+        assert restarted.get(path).json()['bookCollection'] == '经典'
+        assert restarted.post('/api/organize', json={'ids':[item['id']], 'collection':'论文'}).is_error
+        restarted.post('/api/organize', json={'ids':[item['id']], 'bookCollection':'小说'}).raise_for_status()
+        assert restarted.get(path).json()['bookCollection'] == '小说'
+        assert not restarted.get('/api/collections').json()
+        assert restarted.get('/api/docs/'+item['docs'][0]['id']+'/file').content == epub()
+
+
 def test_cbz_numeric_order_assets_and_book_record(api, tmp_path):
     raw = cbz()
     project = api.post('/api/projects', json={'name': 'Art'}).raise_for_status().json()['id']
@@ -141,7 +294,9 @@ def test_cbz_numeric_order_assets_and_book_record(api, tmp_path):
     assert result.status_code == 200, result.text
     paper = result.json()
     assert (paper['itemType'], paper['title'], paper['authors']) == ('book', 'Tide Panels', 'Lin Yu')
-    assert paper['collection'] == 'Books' and paper['tags'] == ['comic']
+    # The v1.7 form field still categorizes the book, not a phantom paper.
+    assert paper['bookCollection'] == 'Books' and paper['tags'] == ['comic']
+    assert not paper['collection'] and not api.get('/api/collections').json()
     assert api.get('/api/projects').json()[0]['ids'] == [paper['id']]
     doc, = _detail(api, paper)
     assert doc['filename'] == 'pages.CBZ' and doc['pages'] == 0

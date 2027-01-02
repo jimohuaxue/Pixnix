@@ -36,11 +36,30 @@ def original(request, monkeypatch):
     return page, calls
 
 
+def test_pdf_primary_toolbar_and_manual_translations(original):
+    p, calls = original
+    toolbar = p.locator('.workspace .tools')
+    expect(toolbar.locator('.modes, .pdfModes')).to_have_count(0, timeout=1200)
+    expect(toolbar).not_to_contain_text('翻译')
+    p.get_by_title('下一页', exact=True).click()
+    expect(p.locator('.pagetools')).to_contain_text('第 2 / 3 页')
+    p.get_by_title('更多操作').click()
+    p.get_by_role('button', name='译文与对照', exact=True).click()
+    expect(toolbar.get_by_role('button', name='双栏')).to_be_visible()
+    expect(p.locator('.paperblock').first).to_be_visible()
+    p.evaluate("() => { for (const k of Object.keys(localStorage)) if (k.startsWith('pdf-page:')) localStorage.setItem(k.replace('pdf-page:', 'pdf-mode:'), 'text'); }")
+    p.reload()
+    expect(p.locator('.pagetools')).to_contain_text('第 2 / 3 页')
+    expect(toolbar.locator('.modes, .pdfModes')).to_have_count(0)
+    assert not calls
+
+
 @pytest.mark.parametrize('drawer', [False, True], ids=['reader', 'comparison'])
 def test_pdf_middle_drag_pans_only_the_zoomed_pane(original, drawer):
     p, calls = original
     if drawer:
-        p.get_by_role('button', name='双栏', exact=True).click()
+        p.get_by_title('更多操作').click()
+        p.get_by_role('button', name='译文与对照', exact=True).click()
         p.get_by_role('button', name='展开原版 PDF').click()
         p.locator('.pdfSheet img').evaluate('img => img.decode()')
     pane = p.locator('.pdfSheet' if drawer else '.viewport')

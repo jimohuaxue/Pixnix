@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Plus,
-  Sparkles,
   Book,
   Settings,
   Search,
@@ -21,7 +20,6 @@ import {
   PenLine,
   Trash2,
   X,
-  MoreHorizontal,
   NotebookPen,
   Network,
   BookMarked,
@@ -35,8 +33,10 @@ import {
   History,
   RefreshCw,
 } from "lucide-react";
-import { useDesk, api, fail, Logo, pretty, stamp, type Paper } from "./core";
+import { useDesk, api, bookFile, fail, Logo, Modal, onShelf, pretty, stamp, type Paper } from "./core";
+import { BookFilters, BookGrid, BookMove } from "./BookShelf";
 import { Categories, TagEditor, Batch, inside } from "./Organize";
+import PaperMenu, { type RowAction } from "./PaperMenu";
 import { importFiles } from "./importFiles";
 import "./library.css";
 import Backups from "./Backups";
@@ -46,7 +46,7 @@ import Editions from "./Editions";
 import Split from "./Split";
 import { JobButton, useJobs } from "./Jobs";
 import LibraryActions, { type Action } from "./LibraryActions";
-import LibraryAI from "./LibraryAI";
+import { LibraryChatButton } from "./LibraryAI";
 import { Enrich } from "./Intake";
 import OpenAccess from "./OpenAccess";
 import { ProjectList, ProjectMembers } from "./Projects";
@@ -60,7 +60,7 @@ export default function Library({ searchState, setSearch, locate }: {
   const queue = useJobs();
   const { papers, projects, read, pop, edit, refresh, toast, cfg, prefs } = useDesk(),
     [projectIds, setProjectIds] = useState<string[]>(),
-    [organizing, setOrganizing] = useState(false),
+    [rowAction, setRowAction] = useState<{ id: string; action: RowAction }>(),
     [focus, setFocus] = useState(""),
     [filter, select] = useState(
       () => sessionStorage.getItem("pixnix-scope") || "全部文献",
@@ -77,9 +77,16 @@ export default function Library({ searchState, setSearch, locate }: {
     [checks, check] = useState<string[]>([]),
     [results, match] = useState<string[]>([]),
     [drawer, setDrawer] = useState<"nav" | "detail">(),
-    search = useRef<HTMLInputElement>(null);
+    search = useRef<HTMLInputElement>(null),
+    detail = useRef<HTMLElement>(null);
+  const target = rowAction && papers.find(p => p.id === rowAction.id);
   const nav = drawer === "nav", side = drawer === "detail";
-  const bookShelf = filter === "电子书";
+  const bookShelf = filter === "电子书" || filter.startsWith("books:");
+  const bookFolder = filter.startsWith("books:/") ? filter.slice(7) : undefined;
+  const bookHeading = bookFolder !== undefined ? bookFolder || "未分类" :
+    filter === "books:reading" ? "正在读" : filter === "books:stars" ? "收藏的书" : "电子书架";
+  const books = papers.filter(onShelf);
+  const articles = papers.filter(p => !onShelf(p));
   useEffect(() => order(prefs.sort), [prefs.sort]);
   const rules: Record<string, (p: Paper) => boolean> = {
     全部文献: () => true,
@@ -90,7 +97,7 @@ export default function Library({ searchState, setSearch, locate }: {
     已读: (p) => p.status === "已读",
     有批注: (p) => !!p.noteCount,
     缺少全文: needsFullText,
-    题录待补: (p) => !isBook(p) && (!p.authors || !p.year || !p.journal || !p.doi),
+    题录待补: (p: Paper) => !p.authors || !p.year || !p.journal || !p.doi,
   };
   const icons = [
     LibraryBig,
@@ -103,7 +110,7 @@ export default function Library({ searchState, setSearch, locate }: {
     FileQuestion,
     ListChecks,
   ];
-  const tags = [...new Set(papers.flatMap((x) => x.tags))];
+  const tags = [...new Set(articles.flatMap((x) => x.tags))];
   const scope = filter.startsWith("/") ? filter.slice(1) : "";
   const project = projects.find(p => filter === "@" + p.id);
   const memberIds = new Set(project?.ids);
@@ -111,9 +118,9 @@ export default function Library({ searchState, setSearch, locate }: {
     if (filter.startsWith("@") && !project) choose("全部文献");
   }, [project, filter]);
   function needsFullText(p: Paper) { return !p.docs.some(d => d.part === "main"); }
-  function isBook(p: Paper) { return p.docs.some(d => d.part === "main" && /\.(epub|equb|mobi|cbz)$/i.test(d.filename)); }
   function apply(p: Paper) {
-    if (bookShelf) return isBook(p);
+    if (bookShelf) return bookFolder !== undefined ? (p.bookCollection || "") === bookFolder :
+      filter === "books:reading" ? p.status === "在读" : filter === "books:stars" ? p.favorite : true;
     if (project) return memberIds.has(p.id);
     return scope
       ? inside(p.collection, scope)
@@ -123,7 +130,7 @@ export default function Library({ searchState, setSearch, locate }: {
   }
   const term = q.trim().toLowerCase();
   const matching = new Set(results);
-  const rows = papers
+  const rows = (bookShelf ? books : project ? papers : articles)
     .filter(
       (p) =>
         apply(p) &&
@@ -139,6 +146,7 @@ export default function Library({ searchState, setSearch, locate }: {
             p.published,
             p.year,
             p.abstract,
+            bookShelf ? p.bookCollection : "",
             p.tags.join(" "),
           ]
             .join(" ")
@@ -168,6 +176,8 @@ export default function Library({ searchState, setSearch, locate }: {
   const selected = checks.filter(id => visible.has(id));
   const selectedSet = new Set(selected);
   const picked = selected.map(id => visible.get(id)!);
+  const pickedBooks = picked.filter(onShelf);
+  const mixed = pickedBooks.length > 0 && pickedBooks.length < picked.length;
   const missing = picked.filter(needsFullText);
   useEffect(() => {
     match([]);
@@ -204,6 +214,7 @@ export default function Library({ searchState, setSearch, locate }: {
   function choose(next: string) {
     select(next);
     sessionStorage.setItem("pixnix-scope", next);
+    reportErrors("");
     query("");
     check([]);
     setDrawer(undefined);
@@ -215,21 +226,24 @@ export default function Library({ searchState, setSearch, locate }: {
         : [...selected, p.id],
     );
   }
-  function open(p: Paper) {
-    if (!p.docs.length) {
-      setFocus(p.id);
-      setDrawer("detail");
-    } else read(p.id);
+  function inspect(p: Paper) {
+    setFocus(p.id);
+    setDrawer("detail");
+    if (detail.current) detail.current.scrollTop = 0;
   }
-  async function remove() {
+  function open(p: Paper) {
+    if (!p.docs.length) inspect(p);
+    else read(p.id);
+  }
+  async function remove(paper: Paper) {
     if (
       !confirm(
-        `将《${current.title}》移至回收站？附件、笔记、译文和对话会保留，可随时恢复。`,
+        `将《${paper.title}》移至回收站？附件、笔记、译文和对话会保留，可随时恢复。`,
       )
     )
       return;
     try {
-      await api("papers/" + current.id, undefined, "DELETE");
+      await api("papers/" + paper.id, undefined, "DELETE");
       await refresh();
       setDrawer(undefined);
       toast("已移至回收站，可从左栏恢复");
@@ -244,6 +258,10 @@ export default function Library({ searchState, setSearch, locate }: {
     drag(false);
     if (!files.length || work) return;
     reportErrors("");
+    if (bookShelf && files.some(f => !bookFile(f.name))) {
+      reportErrors("书架仅导入 EPUB、MOBI 和 CBZ，请在全部文献中添加其他文件。");
+      return;
+    }
     const destination = target ? undefined : project?.id;
     const tag = !target && filter.startsWith("#") ? filter.slice(1) : "";
     const pdfs = files.filter(f => /\.pdf$/i.test(f.name));
@@ -258,11 +276,13 @@ export default function Library({ searchState, setSearch, locate }: {
         undefined,
         tag ? [tag] : [],
         destination,
+        bookFolder,
       );
       await refresh();
       if (r.count) {
-        const shelf = bookShelf && other.every(f => /\.(epub|equb|mobi|cbz)$/i.test(f.name)) ? filter : "全部文献";
-        choose(destination ? "@" + destination : target ? "/" + target : tag ? "#" + tag : shelf);
+        const onlyBooks = other.every(f => bookFile(f.name));
+        choose(destination ? "@" + destination : onlyBooks ? (bookFolder ? filter : "电子书") :
+          target ? "/" + target : tag ? "#" + tag : "全部文献");
         setFocus(r.last);
       }
       if (r.failures.length) reportErrors([r.info, ...r.failures].join("\n"));
@@ -276,20 +296,21 @@ export default function Library({ searchState, setSearch, locate }: {
       busy("");
     }
   }
-  const add = () => pop({ kind: "add", collection: scope, project: project?.id });
+  const add = () => pop({ kind: "add", collection: scope, project: project?.id,
+    bookCollection: bookShelf ? bookFolder || "" : undefined, booksAdded: () => choose("电子书") });
   const expand = () => setSearch({ q: q.trim(), kind: "all", offset: 0 });
   function openHit(hit: SearchHit, paper: Paper) {
     if (hit.doc) return locate(hit);
     setSearch(undefined);
     if (hit.kind === "notebook") return pop({ kind: "notebook", paper });
-    choose("全部文献");
+    choose(onShelf(paper) ? "电子书" : "全部文献");
     setFocus(paper.id);
     query(paper.title);
     setDrawer("detail");
   }
   return (
     <div
-      className={"app library " + (nav ? "shown" : "")}
+      className={"app library " + (nav ? "shown " : "") + (bookShelf ? "bookshelf" : "")}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
@@ -311,13 +332,28 @@ export default function Library({ searchState, setSearch, locate }: {
       }}
     >
       {searchState && <FullSearch state={searchState} set={setSearch} open={openHit} close={() => setSearch(undefined)} />}
+      {target && rowAction?.action === "move" && (onShelf(target) ?
+        <BookMove items={[target]} close={folder => {
+          setRowAction(undefined);
+          if (folder !== undefined && bookShelf) choose("books:/" + folder);
+        }}/> :
+        <Batch ids={[target.id]} mode="move" scope={target.collection} finish={() => setRowAction(undefined)} />
+      )}
+      {target && rowAction?.action === "tags" && (
+        <Modal title="管理标签" close={() => setRowAction(undefined)}>
+          <p className="info">{target.title}</p>
+          <TagEditor paper={target} />
+        </Modal>
+      )}
+      {target && rowAction?.action === "projects" && (
+        <ProjectMembers ids={[target.id]} current={project} close={() => setRowAction(undefined)} />
+      )}
       {projectIds && <ProjectMembers ids={projectIds} current={project} close={changed => {
         setProjectIds(undefined);
         if (changed) check([]);
       }}/>}
       {lookup && <OpenAccess papers={lookup} close={() => setLookup(undefined)} />}
       {backup && <Backups close={() => showBackup(false)} />}
-      {organizing && <LibraryAI rows={rows} picked={picked} close={() => setOrganizing(false)} />}
       {action === "enrich" ? (
         <Enrich papers={picked} close={() => manage(undefined)} finish={() => {
           manage(undefined); check([]); refresh().catch(e => toast(fail(e)));
@@ -325,7 +361,11 @@ export default function Library({ searchState, setSearch, locate }: {
       ) : action && (
         <LibraryActions mode={action} selected={picked} close={() => manage(undefined)} />
       )}
-      {batch && (
+      {batch && (batch === "move" && pickedBooks.length ? <BookMove items={pickedBooks} close={folder => {
+        setBatch(undefined);
+        if (folder !== undefined && bookShelf) choose("books:/"+folder);
+        else if (folder !== undefined) check([]);
+      }}/> :
         <Batch
           ids={selected}
           mode={batch}
@@ -347,7 +387,7 @@ export default function Library({ searchState, setSearch, locate }: {
           <Search />
           <input
             ref={search}
-            placeholder="搜索标题、作者、DOI 或全文"
+            placeholder={bookShelf ? "搜索书架" : "搜索标题、作者、DOI 或全文"}
             maxLength={256}
             onKeyDown={e => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) expand();
@@ -366,18 +406,27 @@ export default function Library({ searchState, setSearch, locate }: {
         </div>
         <div className="grow" />
         <JobButton queue={queue} />
+        <LibraryChatButton rows={bookShelf ? undefined : rows} picked={bookShelf ? undefined : picked}/>
         <button title="设置" onClick={() => pop({ kind: "preferences" })}>
           <Settings />
         </button>
-        <button onClick={add} title="添加文献" className="primary">
+        <button onClick={add} title={bookShelf ? "添加电子书" : "添加文献"} className="primary">
           <Plus />
-          <span className="notphone">添加文献</span>
+          <span className="notphone">{bookShelf ? "添加电子书" : "添加文献"}</span>
         </button>
       </header>
       <div className="main">
         {nav && <div className="scrim" onClick={() => setDrawer(undefined)} />}
         <aside className="side">
           <div className="scroll grow filters">
+            {!bookShelf && <button onClick={() => choose("电子书")}>
+              <Book/>电子书<small>{books.length}</small>
+            </button>}
+            {bookShelf ? <>
+              <button onClick={() => choose("全部文献")}><LibraryBig/>全部文献<small>{articles.length}</small></button>
+              <BookFilters books={books} active={filter} choose={choose}/>
+              <button onClick={() => manage("trash")}><Trash2/>回收站</button>
+            </> : <>
             <button className="intakeLink" onClick={() => pop({kind:"intake",collection:scope,project:project?.id,
               tags:filter.startsWith("#") ? [filter.slice(1)] : []})}>
               <Inbox/>智能收件箱
@@ -391,9 +440,6 @@ export default function Library({ searchState, setSearch, locate }: {
             <button onClick={() => {setDrawer(undefined); pop({kind:"research", project:project?.id});}}>
               <NotebookPen/>研究工作台
             </button>
-            <button className={bookShelf ? "active" : ""} onClick={() => choose("电子书")}>
-              <Book/>电子书<small>{papers.filter(isBook).length}</small>
-            </button>
             {Object.keys(rules).map((x, i) => {
               const Icon = icons[i];
               return (
@@ -406,7 +452,7 @@ export default function Library({ searchState, setSearch, locate }: {
                   >
                     <Icon />
                     {x}
-                    <small>{papers.filter(rules[x]).length}</small>
+                    <small>{articles.filter(rules[x]).length}</small>
                   </button>
                 </div>
               );
@@ -415,7 +461,7 @@ export default function Library({ searchState, setSearch, locate }: {
             <button onClick={() => manage("history")}><History/>整理记录</button>
             <button onClick={() => manage("trash")}><Trash2/>回收站</button>
             <ProjectList current={project} choose={choose}/>
-            <Categories scope={scope} choose={choose} onDropFiles={drop} />
+            <Categories scope={scope} choose={choose} onDropFiles={drop} papers={articles} />
             {!!tags.length && (
               <>
                 <h4>标签</h4>
@@ -432,6 +478,7 @@ export default function Library({ searchState, setSearch, locate }: {
                 </div>
               </>
             )}
+            </>}
           </div>
           <div className="libfoot">
             <button title="配置模型" onClick={() => pop({ kind: "settings" })}>
@@ -450,10 +497,9 @@ export default function Library({ searchState, setSearch, locate }: {
         <section className="shelf grow">
           <div className="row space libtitle">
             <div className="row grow">
-              <h1 className="truncate">{project?.name || scope || filter}</h1>
+              <h1 className="truncate">{bookShelf ? bookHeading : project?.name || scope || filter}</h1>
               <small>{rows.length} {bookShelf ? "本" : "篇"}</small>
             </div>
-            <button className="aiLaunch" onClick={() => setOrganizing(true)}><Sparkles/>AI 管理</button>
             <select
               aria-label="排序"
               value={sort}
@@ -470,7 +516,7 @@ export default function Library({ searchState, setSearch, locate }: {
               (project ? "拖入文件加入本项目，PDF 需预览确认。也可在全部文献中勾选后点「管理项目」。" :
                 filter === "缺少全文" ? "勾选文献查找开放全文，或拖入本地 PDF 匹配题录。" :
                 filter === "题录待补" ? "缺作者、年份、出版物或 DOI。勾选有 DOI 的文献，可批量预览补全。" :
-                bookShelf ? "拖入 EPUB、MOBI 小说或 CBZ 漫画，点击书名开始阅读。" :
+                bookShelf ? "拖入 EPUB、MOBI 小说或 CBZ 漫画，点击封面开始阅读。" :
                 `拖入 PDF 先匹配，其他文件直接添加到${scope || (filter.startsWith("#") ? filter : "文献库")}`)}
           </div>
           {report && (
@@ -486,7 +532,7 @@ export default function Library({ searchState, setSearch, locate }: {
               <div className="dropOverlay">
                 <UploadCloud />
                 松开添加到「
-                {project?.name || scope || (filter.startsWith("#") ? filter : "文献库")}」
+                {bookShelf ? bookHeading : project?.name || scope || (filter.startsWith("#") ? filter : "文献库")}」
               </div>
             )}
             <div className="row tablehead">
@@ -503,7 +549,10 @@ export default function Library({ searchState, setSearch, locate }: {
                   )
                 }
               />
-              {selected.length ? (
+              {bookShelf ? <>
+                <span className="grow">{selected.length ? `已选 ${selected.length} 本` : "全选"}</span>
+                {!!selected.length && <button onClick={() => setBatch("move")}><FolderInput/>移动到分类</button>}
+              </> : selected.length ? (
                 <>
                   <b className="grow">已选 {selected.length} 篇</b>
                   <button onClick={() => pop({kind:"research", ids:selected})}><NotebookPen/>联合研究</button>
@@ -520,7 +569,7 @@ export default function Library({ searchState, setSearch, locate }: {
                     <Tags />
                     打标签
                   </button>
-                  <button onClick={() => setBatch("move")}>
+                  <button disabled={mixed} title={mixed ? "请将文献和电子书分开移动" : undefined} onClick={() => setBatch("move")}>
                     <FolderInput />
                     移动
                   </button>
@@ -541,6 +590,9 @@ export default function Library({ searchState, setSearch, locate }: {
                 </>
               )}
             </div>
+            {bookShelf && pageRows.length ? <BookGrid key={JSON.stringify([filter, sort, term, activePage])}
+              books={pageRows} checked={selectedSet} toggle={toggle} remove={remove} details={inspect}
+              organize={(p, action) => setRowAction({id:p.id, action})} /> :
             <div className="scroll grow" key={JSON.stringify([filter, sort, term, activePage])}>
               {pageRows.map((p) => (
                 <div
@@ -548,7 +600,9 @@ export default function Library({ searchState, setSearch, locate }: {
                     "row entry " + (p.id === current.id ? "picked" : "")
                   }
                   key={p.id}
-                  onClick={() => setFocus(p.id)}
+                  onClick={e => {
+                    if (!(e.target as Element).closest("button, input, a")) inspect(p);
+                  }}
                 >
                   <input
                     type="checkbox"
@@ -612,15 +666,13 @@ export default function Library({ searchState, setSearch, locate }: {
                     >
                       <Star className={p.favorite ? "starred" : ""} />
                     </button>
-                    <button
-                      title="文献详情"
-                      onClick={() => {
-                        setFocus(p.id);
-                        setDrawer("detail");
+                    <PaperMenu paper={p} remove={() => remove(p)}
+                      organize={action => setRowAction({ id: p.id, action })}
+                      details={() => {
+                        inspect(p);
+                        requestAnimationFrame(() => detail.current?.focus());
                       }}
-                    >
-                      <MoreHorizontal />
-                    </button>
+                    />
                   </div>
                 </div>
               ))}
@@ -628,17 +680,17 @@ export default function Library({ searchState, setSearch, locate }: {
                 <div className="empty shelfempty">
                   <LibraryBig className="hero" />
                   <h3>
-                    {bookShelf && !term ? "书架还是空的" : papers.length ? "没有匹配的文献" : "从第一篇论文开始"}
+                    {bookShelf ? books.length ? "没有匹配的书籍" : "书架还是空的" : articles.length ? "没有匹配的文献" : "从第一篇论文开始"}
                   </h3>
                   <p>
-                    {bookShelf && !term ? "导入本地小说或漫画，离线阅读无需配置 AI。" : papers.length
+                    {bookShelf && !books.length ? "导入本地小说或漫画，离线阅读无需配置 AI。" : (bookShelf ? books.length : articles.length)
                       ? "试试调整搜索词或筛选条件。"
                       : "导入 PDF、电子书、BibTeX 或 RIS，或输入 DOI 检索出版信息。"}
                   </p>
-                  {bookShelf && !term ? <button className="primary" onClick={add}><Plus/>导入电子书</button> : papers.length ? (
+                  {bookShelf && !books.length ? <button className="primary" onClick={add}><Plus/>导入电子书</button> : (bookShelf || articles.length) ? (
                     <button
                       className="border"
-                      onClick={() => choose("全部文献")}
+                      onClick={() => choose(bookShelf ? "电子书" : "全部文献")}
                     >
                       清除筛选
                     </button>
@@ -650,7 +702,7 @@ export default function Library({ searchState, setSearch, locate }: {
                   )}
                 </div>
               )}
-            </div>
+            </div>}
             {pages > 1 && <nav className="row libraryPages" aria-label="文献分页">
               <small className="grow">{(activePage - 1) * pageSize + 1}–{Math.min(activePage * pageSize, rows.length)} / {rows.length} {bookShelf ? "本" : "篇"}</small>
               <button aria-label="上一页文献" disabled={activePage === 1} onClick={() => setPage(activePage - 1)}>上一页</button>
@@ -659,7 +711,7 @@ export default function Library({ searchState, setSearch, locate }: {
             </nav>}
           </div>
         </section>
-        {current && (
+        {current && (!bookShelf || side) && (
           <>
             {side && (
               <div
@@ -667,8 +719,8 @@ export default function Library({ searchState, setSearch, locate }: {
                 onClick={() => setDrawer(undefined)}
               />
             )}
-            <Split name="detail" />
-            <aside className={"detail scroll " + (side ? "inspect" : "")}>
+            {!bookShelf && <Split name="detail" />}
+            <aside ref={detail} tabIndex={-1} aria-label="文献详情" className={"detail scroll " + (side ? "inspect" : "")}>
               <div className="row space">
                 <h3>文献详情</h3>
                 <div className="row tight">
@@ -737,7 +789,7 @@ export default function Library({ searchState, setSearch, locate }: {
                   </select>
                 </div>
                 <div>
-                  分类<b>{current.collection || "未分类"}</b>
+                  分类<b>{(onShelf(current) ? current.bookCollection : current.collection) || "未分类"}</b>
                 </div>
                 <div>
                   上次阅读
@@ -767,7 +819,7 @@ export default function Library({ searchState, setSearch, locate }: {
                   <p className="info">{current.abstract}</p>
                 </details>
               )}
-              <button className="danger del" onClick={remove}>
+              <button className="danger del" onClick={() => remove(current)}>
                 <Trash2 />
                 移至回收站
               </button>

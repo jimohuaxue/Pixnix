@@ -71,7 +71,8 @@ import {
   type Chat,
 } from "./core";
 import ChatBox from "./Chat";
-import BookReader, { bookLimit, isBook, type BookBlock } from "./BookReader";
+import { LibraryChatButton } from "./LibraryAI";
+import BookReader, { isBook } from "./BookReader";
 import { PaperSelector } from "./Appearance";
 import PdfChat from "./PdfChat";
 import PdfPages, { pdfChoice, type Bookmarks, type Clip, type Destination } from "./PdfPages";
@@ -102,7 +103,6 @@ const emptyNote = (id: string): Mark => ({
 const screen = () => window.innerWidth > 950;
 function startPage(doc:Doc | undefined, resume:boolean) {
   if (!doc?.pages || !doc.filename.toLowerCase().endsWith('.pdf') || doc.part==='revision') return 0;
-  if (resume && localStorage.getItem('pdf-mode:'+doc.id)==='text') return 0;
   const n = resume ? Number(localStorage.getItem('pdf-page:'+doc.id)) : 1;
   return Number.isInteger(n) && n>=1 && n<=doc.pages ? n : 1;
 }
@@ -140,27 +140,49 @@ function toc(d: Doc) {
         }));
 }
 
-export default function Reader({
-  paper,
-  change,
-  target,
-}: {
+type ReaderProps = {
   target?: SearchHit;
   paper: Paper;
   change: Dispatch<SetStateAction<Paper | null>>;
-}) {
-  const { toast, pop, edit, cfg, prefs, read } = useDesk();
-  const revision = paper.docs.find(d => d.part === "revision");
+};
+
+export default function Reader({ paper, change, target }: ReaderProps) {
+  const { prefs } = useDesk();
   const [did, setDid] = useState(() => {
     const requested = location.hash.split("/")[3];
     const last = prefs.resume && localStorage.getItem("doc:" + paper.id);
     if (requested) return requested;
-    return last && last !== revision?.id ? last : "";
-  }),
-    source = paper.docs.find((d) => d.id === did) || paper.docs[0];
-  const [focus, setFocus] = useState(() => !target && isBook(source));
-  const [bookAnchor, setBookAnchor] = useState("");
-  const focused = focus && isBook(source);
+    return last && !paper.docs.some(d=>d.id===last && d.part==="revision") ? last : "";
+  });
+  const source = paper.docs.find(d => d.id === did) || paper.docs[0];
+  const [anchor, setAnchor] = useState(target?.doc === source?.id ? target?.block || "" : "");
+  function switchSource(id: string, block = "") {
+    setDid(id);
+    setAnchor(block);
+    history.replaceState(null, "", `#/read/${paper.id}/${id}`);
+  }
+  function updateDoc(id: string, fn: (d: Doc) => Doc) {
+    change((p) =>
+      p?.id === paper.id
+        ? { ...p, docs: p.docs.map((d) => (d.id === id ? fn(d) : d)) }
+        : p,
+    );
+  }
+  if (source && isBook(source)) {
+    return <BookReader key={source.id} doc={source} docs={paper.docs} pid={paper.id} title={paper.title}
+      anchor={anchor} updateDoc={updateDoc} switchSource={switchSource}/>;
+  }
+  return <PaperReader paper={paper} change={change} target={target} source={source}
+    switchSource={switchSource} updateDoc={updateDoc}/>;
+}
+
+function PaperReader({ paper, change, target, source, switchSource, updateDoc }: ReaderProps & {
+  source?: Doc;
+  switchSource: (id:string, block?:string)=>void;
+  updateDoc: (id:string, fn:(doc:Doc)=>Doc)=>void;
+}) {
+  const { toast, pop, edit, cfg, prefs, read } = useDesk();
+  const revision = paper.docs.find(d => d.part === "revision");
   // An explicit search destination wins over the last saved page and layout.
   const [entry] = useState(() => {
     if (!target || source?.id !== target.doc) return;
@@ -179,16 +201,6 @@ export default function Reader({
   const [companion, openChat] = useState(screen);
   const flow = useReflow(source, !page);
   const doc = flow.doc!;
-  // Only window the standard reader for books. Search, chat and notes still use
-  // all source blocks, including those outside the current group.
-  const [bookTarget, setBookTarget] = useState(entry?.block || "");
-  const book = isBook(doc);
-  const bookStart = useMemo(() => {
-    if (!book || !bookTarget) return 0;
-    const index = doc.blocks.findIndex(b => b.id === bookTarget);
-    return Math.floor(Math.max(0, index) / bookLimit) * bookLimit;
-  }, [book, doc?.blocks, bookTarget]);
-  const visible = book ? doc.blocks.slice(bookStart, bookStart + bookLimit) : doc?.blocks;
   const [layout, setLayout] = useState<Layout>(
       (localStorage.getItem("layout") as Layout) || prefs.layout,
     ),
@@ -220,6 +232,7 @@ export default function Reader({
   const view = useRef<HTMLDivElement>(null),
     find = useRef<HTMLInputElement>(null),
     initial = useRef(entry?.block || ""),
+    reflowTarget = useRef<HTMLElement | null>(null),
     audio = useRef<HTMLAudioElement | null>(null),
     alive = useRef(true),
     lookup = useRef(0);
@@ -292,7 +305,6 @@ export default function Reader({
     if (!doc || !pdf) return;
     if (prefs.resume) {
       localStorage.setItem('doc:'+paper.id,doc.id);
-      localStorage.setItem('pdf-mode:'+doc.id,page ? 'pdf':'text');
       if (page) localStorage.setItem('pdf-page:'+doc.id,String(page));
     }
     if (page) activate((sections.find(b=>b.page===page) || sections.filter(b=>b.page && b.page<page).at(-1))?.id || '');
@@ -307,13 +319,6 @@ export default function Reader({
     doc?.blocks.filter(
       (b) => !b.zh && b.en.trim() && !flow.fragments.has(b.id) && !["reference", "page"].includes(b.kind),
     ) || [];
-  function updateDoc(id: string, fn: (d: Doc) => Doc) {
-    change((p) =>
-      p?.id === paper.id
-        ? { ...p, docs: p.docs.map((d) => (d.id === id ? fn(d) : d)) }
-        : p,
-    );
-  }
   function updateChats(t?: Chat) {
     change(p=>p?.id===paper.id ? {...p,chats:t ? [...p.chats,t] : []}:p);
   }
@@ -347,7 +352,16 @@ export default function Reader({
       );
       return paragraph?.id || active || doc.blocks[0]?.id;
     }
-    const top = v.getBoundingClientRect().top + 12;
+    const pane = v.getBoundingClientRect();
+    // Short pages can share one viewport: the last explicit jump wins until
+    // it scrolls out of sight, even when the browser clamps scrollTop.
+    const target = reflowTarget.current;
+    if (pdf && includeHeading && target && v.contains(target)) {
+      const r = target.getBoundingClientRect();
+      if (r.top < pane.bottom && r.bottom > pane.top) return target.dataset.item!;
+      reflowTarget.current = null;
+    }
+    const top = pane.top + 12;
     const el = Array.from(v.querySelectorAll<HTMLElement>("[data-item]")).find(
       (el) =>
         el.getBoundingClientRect().bottom > top &&
@@ -358,11 +372,8 @@ export default function Reader({
   function jump(id: string, flash = true) {
     const v = view.current,
       el = block(id);
-    if (book && v) {
-      setBookTarget(id);
-      if (!el) initial.current = id;
-    }
     if (!el || !v) return;
+    if (pdf && el.dataset.item) reflowTarget.current = el;
     const details = el.closest("details");
     if (details) details.open = true;
     v.scrollTop +=
@@ -372,15 +383,6 @@ export default function Reader({
         [{ backgroundColor: "var(--soft)" }, { backgroundColor: "transparent" }],
         { duration: 950 },
       );
-  }
-  function focusBook() {
-    // Near the end a jump can be clamped by the viewport; keep its target if
-    // still visible instead of silently returning to an earlier chapter.
-    const rect = block(bookTarget)?.getBoundingClientRect();
-    const pane = view.current!.getBoundingClientRect();
-    setBookAnchor(rect && rect.bottom > pane.top && rect.top < pane.bottom ? bookTarget : here(true));
-    dismiss();
-    setFocus(true);
   }
   function move(id: string) {
     const b=doc.blocks.find(b=>b.id===id);
@@ -404,12 +406,9 @@ export default function Reader({
       return;
     }
     const next = ds.find(d => d.id === id);
-    const saved = isBook(next) && prefs.resume && localStorage.getItem("book-standard:" + id);
-    initial.current = target || saved || "";
-    setBookTarget(initial.current);
+    initial.current = target;
     preview(prefs.resume && localStorage.getItem("pdf-open:" + id) === "1" ? id : "");
-    setDid(id);
-    history.replaceState(null, "", `#/read/${paper.id}/${id}`);
+    switchSource(id, target);
     setPage(target ? 0 : startPage(next,prefs.resume));
     setVision(false); destination(undefined); clearSelection(); scalePdf(100);
     selectTab("目录");
@@ -434,17 +433,20 @@ export default function Reader({
     }
     activate(id || "");
     const frac = el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
-    const completed = book ? (bookStart + frac * visible.length) / doc.blocks.length : frac;
-    percent(Math.min(100, Math.round(completed * 100)));
+    percent(Math.min(100, Math.round(frac * 100)));
     if (prefs.resume && !flow.loading) {
       localStorage.setItem("position:" + doc.id, String(el.scrollTop));
       // Pixel offsets are not interchangeable across compact/reflowed layouts.
-      if (pdf) localStorage.setItem("pdf-block:" + doc.id, here(true));
-      if (book) localStorage.setItem("book-standard:" + doc.id, here(true));
+      if (pdf) {
+        const anchor = here(true);
+        localStorage.setItem("pdf-block:" + doc.id, anchor);
+        const number = doc.blocks.find(b => b.id === anchor)?.page;
+        if (number) localStorage.setItem("pdf-page:" + doc.id, String(number));
+      }
     }
   }
   useLayoutEffect(() => {
-    if (!doc || page || flow.loading || focused) return;
+    if (!doc || page || flow.loading) return;
     if (prefs.resume) localStorage.setItem("doc:" + paper.id, doc.id);
     const el = view.current!;
     const pos = prefs.resume
@@ -468,7 +470,7 @@ export default function Reader({
     return () => {
       cancel = true;
     };
-  }, [doc?.id, page === 0, flow.loading, focused, bookStart]);
+  }, [doc?.id, page === 0, flow.loading]);
   useEffect(() => {
     const el = document.querySelector(".toc .active") as HTMLElement | null;
     if (el && el.parentElement) {
@@ -483,7 +485,7 @@ export default function Reader({
     if (!doc) return;
     const resize = () => toggleSide(screen());
     const key = (e: KeyboardEvent) => {
-      if (focused || document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open]")) return;
       if ((e.ctrlKey || e.metaKey) && e.key === "f") {
         e.preventDefault();
         show("find");
@@ -504,7 +506,7 @@ export default function Reader({
       window.removeEventListener("keydown", key);
       media.removeEventListener("change", resize);
     };
-  }, [doc?.id,!!page,focused]);
+  }, [doc?.id,!!page]);
   useEffect(
     () => () => {
       alive.current = false;
@@ -613,7 +615,7 @@ export default function Reader({
     }
   }
   const [markError, setMarkError] = useState("");
-  const historyActions = useMarkHistory(focused ? undefined : doc, updateDoc, (message) => {
+  const historyActions = useMarkHistory(doc, updateDoc, (message) => {
     note(null);
     setMarkError("");
     dismiss();
@@ -735,6 +737,7 @@ export default function Reader({
         <span className="notphone">笔记</span>
       </button>
       <JobButton queue={queue} onOpen={(pid,id)=>pid === paper.id ? goto(id) : read(pid,id)} />
+      <LibraryChatButton/>
       <button title="设置" onClick={() => pop({ kind: "preferences" })}>
         <Settings />
       </button>
@@ -759,15 +762,7 @@ export default function Reader({
       </div>
     );
   return (
-    <>
-    {focused && <BookReader key={doc.id} doc={doc} pid={paper.id} title={paper.title} anchor={bookAnchor} regular={block => {
-      initial.current = block;
-      setBookTarget(block);
-      setFocus(false);
-    }} />}
-    {/* Preserve the conversation (including unsent input), not the document DOM. */}
     <div
-      style={focused ? {display: "none"} : undefined}
       className={"app reader " + (doc.part === "supp" ? "supp" : "")}
       onMouseDown={(e) => {
         if (!(e.target as Element).closest(".float,.toolpop,.trigger,dialog")) {
@@ -778,9 +773,9 @@ export default function Reader({
         }
       }}
     >
-      {!focused && header}
+      {header}
       <div className="main">
-        {!focused && side && (
+        {side && (
           <>
             <div className="scrim" onClick={() => toggleSide(false)} />
             <aside className="side">
@@ -967,15 +962,11 @@ export default function Reader({
           </>
         )}
         <section className={'workspace grow'+(direct?' pdfWorkspace':'')}>
-          {!focused && <>
           <div className="tools row">
             <button title="切换目录" onClick={() => toggleSide(!side)}>
               <PanelLeft />
             </button>
-            {book && <button className="link" title="专注阅读" aria-label="专注阅读" onClick={focusBook}>
-              <BookOpen /><span className="notphone">专注阅读</span>
-            </button>}
-            <div className="seg modes">
+            {!page && <div className="seg modes">
               {layouts.map((l, i) => (
                 <button
                   className={!page && layout === l ? "active" : ""}
@@ -986,20 +977,18 @@ export default function Reader({
                   {l}
                 </button>
               ))}
-            </div>
-            {pdf && (
+            </div>}
+            {pdf && !page && (
               <div className="pdfModes row">
                 <button
                   title="原版 PDF"
-                  className={page ? "active" : ""}
                   onClick={() => {
                     const id = here(true);
-                    pageView(page ? 0 : doc.blocks.find(b => b.id === id)?.page || 1);
+                    pageView(doc.blocks.find(b => b.id === id)?.page || 1);
                   }}
                 >
                   PDF
                 </button>
-                {!page && (
                   <button
                     title={comparing ? "收起对照面板" : "在正文上方展开 PDF 原页"}
                     aria-label={comparing ? "收起原版 PDF" : "展开原版 PDF"}
@@ -1019,7 +1008,6 @@ export default function Reader({
                   >
                     对照{comparing ? <ChevronUp /> : <ChevronDown />}
                   </button>
-                )}
               </div>
             )}
             <div className="grow" />
@@ -1046,6 +1034,9 @@ export default function Reader({
             </button>
             {popup === "more" && (
               <div className="toolpop menu">
+                {page ? <button onClick={() => changeLayout("双栏")}>
+                  <Columns2 />译文与对照
+                </button> : <>
                 <div className="row space">
                   <button onClick={() => font(-1)}>
                     <Minus />
@@ -1059,6 +1050,7 @@ export default function Reader({
                   <Languages />
                   {batch ? `翻译进度 · ${batch.done}/${batch.total}` : `补译未译段落 · ${pending.length}`}
                 </button>
+                </>}
                 {!page && revision && main && (doc.part === "revision" || doc.part === "main") && (
                   <button disabled={!!translating} onClick={() => {
                     const next = doc.part === "revision" ? main : revision;
@@ -1255,10 +1247,7 @@ export default function Reader({
                 {!flow.raw && flow.loading && <p className="reflowNote">正在本机分析栏序、公式和图注…</p>}
                 {!flow.raw && flow.error && <p className="reflowNote">重排未完成，显示原始文本。{flow.error}</p>}
                 {unplaced.map(pageMath)}
-                {bookStart > 0 && <button className="link" onClick={() => move(doc.blocks[bookStart - bookLimit].id)}>
-                  <ChevronLeft />上一组段落
-                </button>}
-                {visible.map(function renderBlock(b, i, blocks, nested = false): ReactNode {
+                {doc.blocks.map(function renderBlock(b, i, blocks, nested = false): ReactNode {
                   if (!nested && grouped.has(b.id)) return null;
                   const labels = groups.get(b.id);
                   const saved = byBlock.get(b.id);
@@ -1420,8 +1409,6 @@ export default function Reader({
                                   src={asset(doc, b)}
                                   loading="lazy"
                                   alt={b.label}
-                                  width={book ? (b as BookBlock).width : undefined}
-                                  height={book ? (b as BookBlock).height : undefined}
                                 />
                               )}
                               <Maximize2 />
@@ -1484,14 +1471,10 @@ export default function Reader({
                   );
                 })}
                 <div className="endmark">
-                  {book && bookStart + bookLimit < doc.blocks.length ? (
-                    <button className="link" onClick={() => move(doc.blocks[bookStart + bookLimit].id)}>
-                      下一组段落<ChevronRight />
-                    </button>
-                  ) : `${name(doc)}结束 · `}
+                  {name(doc)}结束 ·
                   <button
                     className="link"
-                    onClick={() => bookStart ? move(doc.blocks[0].id) : (view.current!.scrollTop = 0)}
+                    onClick={() => (view.current!.scrollTop = 0)}
                   >
                     回到开头
                   </button>
@@ -1517,7 +1500,6 @@ export default function Reader({
           {direct && <PdfChat key={doc.id} paper={paper} doc={doc} page={page} visible={companion} close={()=>openChat(false)}
             quote={quote?.pdfPage ? quote : null} clip={clip} clear={clearSelection} jump={jumpPdf} update={updateChats}/>}
           </div>
-          </>}
           {!page && <ChatBox
             paper={paper}
             doc={doc}
@@ -1664,6 +1646,5 @@ export default function Reader({
       )}
       {image && <FigureViewer src={image} close={() => enlarge("")} />}
     </div>
-    </>
   );
 }

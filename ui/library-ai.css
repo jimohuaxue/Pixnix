@@ -1,28 +1,34 @@
-.library .aiLaunch {
-  flex: none;
-  background: var(--soft);
-  color: var(--link);
-  font-weight: 650;
-  white-space: nowrap;
+.libraryChatButton { color:var(--link); background:var(--soft); font-weight:650; flex:none; }
+.libraryChatButton:hover { box-shadow:inset 0 0 0 1px var(--brand); }
+dialog:has(.libraryAI) {
+  inset:10px 10px 10px auto;
+  margin:0; width:min(520px,100vw - 20px); max-width:none;
+  height:calc(100dvh - 20px); max-height:none;
 }
-.library .aiLaunch:hover { box-shadow: inset 0 0 0 1px var(--brand); }
+dialog:has(.libraryAI) .sheet { height:100%; display:flex; flex-direction:column; padding:0 19px 16px; }
 .libraryAI {
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
+  flex:1; display:flex; flex-direction:column; min-height:0; gap:12px;
+  color:var(--text); font-size:14px; line-height:1.65; overflow-wrap:anywhere;
 }
-.libraryAI .foot { margin: 0; }
-.libraryAI .aiScope label { display: flex; align-items: center; gap: 8px; }
-.libraryAI .aiScope select { min-width: 0; width: auto; }
-.libraryAI .aiPresets button { font-size: 12px; }
-.libraryAI .aiPrompt { white-space: pre-wrap; background: var(--module); padding: 10px 14px; border-radius: 8px; }
-.libraryAI progress { width: 100%; accent-color: var(--brand); }
-.libraryAI .aiList {
-  max-height: min(46dvh, 490px);
-  border-block: 1px solid var(--line);
-  overscroll-behavior: contain;
-}
+.libraryAI .foot { margin:0; }
+.libraryAI .aiScope { gap:6px; font-size:13px; }
+.libraryAI .aiScope label { display:flex; align-items:center; gap:6px; }
+.libraryAI .aiScope select { min-width:0; width:auto; max-width:100%; }
+.aiLog { flex:1; min-height:0; padding:0 3px 8px; }
+.aiLog p { white-space:pre-wrap; margin:6px 0 10px; }
+.aiLog > small { display:block; }
+.aiWelcome { padding:clamp(12px,9vh,86px) 6px 10px; }
+.aiWelcome h3 { font-size:21px; color:var(--ink); }
+.aiWelcome p { margin-bottom:18px; color:var(--muted); }
+.aiWelcome button { display:block; margin-block:8px; text-align:left; white-space:normal; }
+.aiTurn + .aiTurn { margin-top:22px; }
+.aiLog .aiQuestion { white-space:pre-wrap; background:var(--bubble); color:var(--ink); width:fit-content; max-width:91%; padding:9px 14px; margin:10px 0 16px auto; border-radius:14px 14px 4px 14px; }
+.aiComposer { padding:8px 10px; border:1px solid var(--stroke); border-radius:14px; background:var(--input); }
+.aiComposer:focus-within { border-color:var(--brand); }
+.libraryAI .aiComposer textarea { width:100%; max-height:20dvh; resize:none; min-height:48px; font-size:14px; padding:5px; border:none; outline:none; box-shadow:none; }
+.libraryAI .aiPresets { gap:6px; font-size:13px; }
+.libraryAI .aiPresets button { font-size:12px; }
+.libraryAI .aiList { margin-block:10px; border-block:1px solid var(--line); }
 .libraryAI .aiList > * { padding: 12px 6px; }
 .libraryAI .aiList > * + * { border-top: 1px solid var(--line); }
 .libraryAI .aiList b { color: var(--ink); }
@@ -44,9 +50,20 @@
 .libraryAI .aiList label:has(:checked) { background: var(--soft); }
 .libraryAI .aiList input { align-self: center; }
 .libraryAI .aiList strong { color: var(--link); font-weight: 600; }
-@media (max-width: 560px) {
-  .library .aiLaunch { padding-inline: 7px; min-height: 44px; }
-  .library .aiLaunch svg { display: none; }
-  .libraryAI button, .libraryAI .aiList label, .libraryAI .aiScope label { min-height: 44px; }
-  .libraryAI .aiList { max-height: 38dvh; }
+@media (max-width: 970px) {
+  .reader .libraryChatButton span, .bookHead .libraryChatButton span { display:none; }
+}
+@media (max-width:560px) {
+  dialog:has(.libraryAI) { inset:0; width:100vw; height:100dvh; border-radius:0; }
+  dialog:has(.libraryAI) .sheet { padding:0 12px max(10px,env(safe-area-inset-bottom)); }
+  .libraryAI { gap:6px; }
+  .libraryAI button,.libraryAI .aiList label,.libraryAI .aiScope label { min-height:44px; }
+  .libraryAI .aiScope label { order:3; }
+  .aiWelcome { padding-top:10px; }
+  .reader .appbar:has(.libraryChatButton) :is(button,.button) { padding-inline:5px; }
+  .library .appbar .libraryChatButton span {display:none;}
+}
+@media (max-width:365px) {
+  .reader .appbar:has(.libraryChatButton) :is(button,.button) { padding-inline:3px; }
+  .library .appbar .logo {display:none;}
 }

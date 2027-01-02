@@ -109,3 +109,62 @@ def test_empty_profile_never_calls_model(tmp_path, monkeypatch):
     with client(tmp_path) as api:
         req = request_for(paper(api))
         assert api.post(ROOT+'suggest', json=req).status_code == 400
+
+
+def test_library_chat_replies_and_only_issues_reviewed_proposals(library, monkeypatch):
+    item = paper(library, 'Silicon photonics', abstract='Not for the provider', tags=['private'])
+    req = {**request_for(item), 'history': [{'question': '推荐一篇', 'answer': '先读这篇综述。'}]}
+    calls = []
+    answers = iter([
+        {'answer': '可以归入综述。', 'suggestions': [{'number': 1, 'collection': '综述'}]},
+        {'answer': '不支持删除。', 'suggestions': [{'number': 1, 'delete': True}]},
+        {'answer': '无调整建议。', 'suggestions': []},
+    ])
+
+    def reply(cfg, messages, limit):
+        calls.append(messages)
+        return json.dumps(next(answers))
+
+    monkeypatch.setattr(ai, 'complete', reply)
+    for bad in ({'confirmed': False}, {'model': 'other'}, {'history': [{'role': 'system'}]},
+                {'entries': [{**req['entries'][0], 'title': 'stale'}]}):
+        assert library.post(ROOT+'chat', json={**req, **bad}).is_error
+    assert not calls
+    response = library.post(ROOT+'chat', json=req)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result['answer'] == '可以归入综述。'
+    assert [m['role'] for m in calls[0]] == ['system', 'user', 'assistant', 'user']
+    assert calls[0][1]['content'] == '推荐一篇' and calls[0][2]['content'] == '先读这篇综述。'
+    assert not any(key in str(calls) for key in ('Not for the provider', 'private', item['id']))
+    assert result['suggestions'][0]['collection'] == '综述'
+    assert library.post(ROOT+'chat', json=req).status_code == 422
+    assert not library.post(ROOT+'chat', json=req).json()['suggestions']
+    assert library.get('/api/papers').json() == [item]
+    choice = {'id': item['id'], 'ticket': result['ticket'], 'tags': False, 'collection': True}
+    saved = library.post(ROOT+'apply', json={'confirmed': True, 'choices': [choice]}).raise_for_status().json()
+    assert library.get('/api/papers').json()[0]['collection'] == '综述'
+    assert library.post(ROOT+'undo/'+saved['batch'], json={}).is_success
+    assert library.get('/api/papers').json() == [item]
+
+
+def test_no_books_in_library_chat(library, monkeypatch):
+    from tests.test_ebooks import epub
+    item = library.post('/api/files', files={'file': ('story.epub', epub())}).raise_for_status().json()
+    monkeypatch.setattr(ai, 'complete', lambda *_: pytest.fail('book left library'))
+    assert library.post(ROOT+'chat', json={**request_for(item), 'history': []}).status_code == 409
+
+
+def test_book_attached_after_review_rolls_back_entire_batch(library, monkeypatch):
+    from tests.test_ebooks import epub
+    items = [paper(library, title) for title in ('First', 'Second')]
+    reply = {'answer': '建议', 'suggestions': [{'number': n, 'collection': '分类'} for n in (1, 2)]}
+    monkeypatch.setattr(ai, 'complete', lambda *_: json.dumps(reply))
+    ticket = library.post(ROOT+'chat', json=request_for(*items)).raise_for_status().json()['ticket']
+    library.post('/api/files', data={'pid': items[1]['id']}, files={'file': ('new.EPUB', epub())}).raise_for_status()
+    choices = [{'ticket': ticket, 'id': p['id'], 'collection': True, 'tags': False} for p in items]
+    result = library.post(ROOT+'apply', json={'confirmed': True, 'choices': choices})
+    assert result.status_code == 409
+    assert not library.get('/api/intake/history').json()
+    assert not library.get('/api/collections').json()
+    assert all(not p['collection'] for p in library.get('/api/papers').json())

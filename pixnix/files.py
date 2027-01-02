@@ -167,6 +167,7 @@ def routes(app, shelf):
         source: str = Form("", max_length=2048),
         project: str = Form(""),
         collection: str = Form(""),
+        bookCollection: str = Form(""),
         tags: Annotated[list[str] | None, Form()] = None,
     ):
         name = Path(file.filename or "").name
@@ -188,6 +189,7 @@ def routes(app, shelf):
         raw = content(file)
         doc = parse_file(raw, name)
         existing = bool(pid)
+        book = Path(name).suffix.lower() in ebooks.SUFFIXES
         with shelf.db(True) as db:
             if not pid:
                 pid = shelf.save(
@@ -199,7 +201,8 @@ def routes(app, shelf):
                         "published": doc.get("published", ""),
                         "authors": doc.get("authors") or "",
                         "doi": doc.get("doi") or "",
-                        "collection": collection,
+                        "collection": "" if book else collection,
+                        "bookCollection": (bookCollection or collection) if book else "",
                         "tags": tags or [],
                     },
                 )["id"]
@@ -216,6 +219,9 @@ def routes(app, shelf):
                 did = intake.associate(db, paper, name, raw, doc)
             else:
                 did = attach(db, pid, part, name, raw, doc, doc.get("images"))
+            if existing and book and part == 'main' and paper.get('collection'):
+                db.execute("""UPDATE papers SET meta=json_set(meta,'$.bookCollection',?,'$.collection','')
+                              WHERE id=?""", (paper.get('bookCollection') or paper['collection'], pid))
             if label or source or part in ('version', 'supp'):
                 db.execute('INSERT INTO doc_editions VALUES(?,?,?,?)',
                            (did, label.strip(), source.strip(), time.time()))
@@ -233,6 +239,36 @@ def routes(app, shelf):
             if d["filename"].lower().endswith(".pdf") and b"%PDF-" in d["raw"][:1024]:
                 return Response(d["raw"], media_type="application/pdf")
             return download(d["raw"], d["filename"])
+
+    @app.get("/api/docs/{did}/book-cover")
+    def book_cover(did: str):
+        with parser_lock, shelf.db() as db:
+            db.execute('BEGIN')
+            doc = db.execute('''SELECT d.rowid,d.filename,length(d.raw) FROM docs d
+                JOIN active_papers p ON p.id=d.pid WHERE d.id=?''', (did,)).fetchone()
+            if not doc:
+                raise HTTPException(404, '未找到附件')
+            rowid, filename, size = doc
+            suffix = Path(filename or '').suffix.lower()
+            if suffix not in ebooks.SUFFIXES:
+                return Response(status_code=204)
+            if suffix != '.cbz' and size and size <= 95 * 1024 * 1024:
+                with db.blobopen('docs', 'raw', rowid, readonly=True) as raw:
+                    preview = ebooks.book_cover(raw, suffix)
+                if preview:
+                    return Response(preview, media_type='image/jpeg')
+            # Modern books number assets in reading order. Only inspect blocks for
+            # legacy names, and never parse the text of a book with no assets.
+            asset = db.execute('''SELECT data FROM assets WHERE did=? AND name GLOB 'img-1.*'
+                AND length(data)<=? LIMIT 1''', (did, ebooks.MAX_IMAGE)).fetchone()
+            if not asset and db.execute('SELECT 1 FROM assets WHERE did=? LIMIT 1', (did,)).fetchone():
+                asset = db.execute('''SELECT data FROM assets WHERE did=? AND length(data)<=? AND name=(
+                    SELECT json_extract(b.value,'$.img') FROM docs d, json_each(d.blocks) b
+                    WHERE d.id=? AND json_valid(d.blocks) AND b.type='object'
+                    AND json_extract(b.value,'$.img') IS NOT NULL LIMIT 1)''', (did, ebooks.MAX_IMAGE, did)).fetchone()
+            if asset and (preview := ebooks.book_cover(asset[0])):
+                return Response(preview, media_type='image/jpeg')
+            return Response(status_code=204)
 
     @app.get("/api/docs/{did}/image/{name}")
     def image(did: str, name: str):

@@ -711,6 +711,11 @@ def test_resizable_panes(browser_page):
     assert page.evaluate('document.body.scrollWidth<=innerWidth')
 
 
+def open_translations(page):
+    page.get_by_title('更多操作').click()
+    page.get_by_role('button', name='译文与对照', exact=True).click()
+
+
 def test_unmapped_review_formulas_stay_with_pdf(review, tmp_path):
     import pymupdf
 
@@ -729,7 +734,7 @@ def test_unmapped_review_formulas_stay_with_pdf(review, tmp_path):
     )
     assert result.ok
     page.reload()
-    page.get_by_role('button', name='双栏', exact=True).click()
+    open_translations(page)
     expect(page.locator('.pageMath')).to_contain_text('第 2 页', timeout=2000)
     expect(page.locator('[data-item] .pageMath')).to_have_count(0)
     page.get_by_text('查看公式原页').click()
@@ -748,7 +753,7 @@ def test_unmapped_review_formulas_stay_with_pdf(review, tmp_path):
     expect(page.locator('.reader.supp')).to_be_visible()
     expect(page.locator('.pageMath, .visionPanel')).to_have_count(0)
     page.locator('.part button').first.click()
-    page.get_by_role('button', name='双栏', exact=True).click()
+    open_translations(page)
     expect(page.locator('.pageMath')).to_have_count(1)
     page.get_by_title('原版 PDF').click()
     expect(page.locator('.visionPanel')).to_have_count(0)
@@ -803,7 +808,7 @@ def test_pdf_direct_read_selection_and_page_backlinks(browser_page, monkeypatch)
     links.click()
     expect(page.locator('.pagetools')).to_contain_text('第 2 / 3 页')
     expect(page.locator('[data-pdf-page="2"] .pdfHit').first).to_be_in_viewport()
-    page.get_by_role('button',name='双栏',exact=True).click()
+    open_translations(page)
     expect(page.locator('.paperblock').first).to_be_visible()
     assert len(calls) == 1
 
@@ -837,7 +842,7 @@ def illustrated_pdf(browser_page, tmp_path):
                 zh = "图中输出" if block["kind"] == "text" else f"图 {block['page']}：光路。"
                 db.execute("INSERT INTO translations VALUES(?,?,?,?)", (doc["id"], block["id"], zh, "test"))
     page.goto(base + "#/read/" + p["id"])
-    page.get_by_role('button', name='双栏', exact=True).click()
+    open_translations(page)
     page.locator(".figure img").first.wait_for(state="attached")
     return page, doc
 
@@ -995,15 +1000,17 @@ def test_pdf_drawer_resume_survives_reflow_and_full_page_view(illustrated_pdf):
     index = page.get_by_label("原版 PDF 页码")
     expect(index).to_have_value("3")
     page.reload()
+    open_translations(page)
     expect(index).to_have_value("3", timeout=2500)
     expect(page.locator(".toc .active")).to_have_attribute("title", "3 Optical structure")
     page.get_by_title("原版 PDF", exact=True).click()
     expect(page.locator(".pagetools")).to_contain_text("第 3 / 3 页")
     expect(index).to_have_count(0)
-    page.get_by_title("原版 PDF", exact=True).click()
+    open_translations(page)
     expect(index).to_have_value("3")
     page.get_by_role("button", name="收起原版 PDF").click()
     page.reload()
+    open_translations(page)
     expect(index).to_have_count(0)
     expect(page.locator(".toc .active")).to_have_attribute("title", "3 Optical structure")
 
@@ -1075,7 +1082,7 @@ def test_text_equation_job_embeds_in_both_columns_and_reuses_translation(browser
     requests = []
     page.on('request', lambda r: requests.append(r.url) if '/crop/equation/' in r.url else None)
     page.goto(base+'#/read/'+paper['id'])
-    page.get_by_role('button', name='双栏', exact=True).click()
+    open_translations(page)
     en = page.locator('#b-b-1 [data-side=en]')
     zh = page.locator('#b-b-1 [data-side=zh]')
     expect(en.locator('.katex-tag')).to_have_text(['(6)'], timeout=1700)
@@ -1103,6 +1110,7 @@ def test_text_equation_job_embeds_in_both_columns_and_reuses_translation(browser
     page.get_by_title('高亮', exact=True).click()
     expect(en.locator('mark')).to_contain_text('and here we continue.')
     page.reload()
+    open_translations(page)
     expect(en.locator('.katex-tag')).to_have_text(['(6)', '(7)'])
     expect(en.locator('mark')).to_contain_text('and here we continue.')
     doc = page.request.get(base+'api/papers/'+paper['id']).json()['docs'][0]
@@ -1133,7 +1141,7 @@ def test_typeset_batch_wraps_long_equations_and_keeps_tags_visible(browser_page,
     monkeypatch.setattr(ai, 'complete', lambda *args: next(answers))
     configure_reader(page)
     page.goto(base+'#/read/'+paper['id'])
-    page.get_by_role('button', name='双栏', exact=True).click()
+    open_translations(page)
     expect(page.locator('.equationText')).to_have_count(2)
     page.get_by_title('更多操作').click()
     page.once('dialog', lambda d: d.accept())
@@ -1182,7 +1190,7 @@ def test_bilingual_revision_preserves_first_translation_and_pdf(browser_page, tm
              'en': 'An expression: '+math, 'zh': '校订内容：'+math},
         ]})
     page.goto(base+'#/read/'+paper['id'])
-    page.get_by_role('button', name='双栏', exact=True).click()
+    open_translations(page)
     expect(page.locator('.viewport')).to_contain_text('初稿内容')
     page.get_by_title('更多操作').click()
     page.get_by_role('button', name='查看校订版').click()
@@ -1234,7 +1242,7 @@ def test_reader_places_numbered_math_and_paired_figure(browser_page):
     page.request.post(base+'api/docs/'+d['id']+'/formulas', headers=headers,
                       data={'text':r'$$x=k\tag{1}$$ $$y=k\tag{2}$$', 'page':1, 'model':'test'})
     page.goto(base+'#/read/'+p['id'])
-    page.get_by_role('button', name='双栏', exact=True).click()
+    open_translations(page)
     expect(page.locator('.pageMath')).to_have_count(2, timeout=2000)
     expect(page.locator('.pageMath .katex-tag')).to_have_text(['(1)','(2)'])
     expect(page.locator('.figure img')).to_have_count(1)
@@ -1244,6 +1252,7 @@ def test_reader_places_numbered_math_and_paired_figure(browser_page):
     expect(page.get_by_text('x = k (1)', exact=True)).to_be_visible()
     expect(page.locator('.figure img')).to_have_count(0)
     page.reload()
+    open_translations(page)
     expect(page.get_by_text('x = k (1)', exact=True)).to_be_visible()
 
 
@@ -1272,7 +1281,7 @@ def test_page_scan_can_be_reviewed_and_reopened(browser_page, monkeypatch):
             'name':'equations.pdf', 'mimeType':'application/pdf', 'buffer':pdf.tobytes()}}).json()
     page.request.put(base+'api/settings', data={'mode':'api','model':'image-model','base':'https://example.org/v1'}, headers=headers)
     page.goto(base+'#/read/'+p['id'])
-    page.get_by_role('button', name='双栏', exact=True).click()
+    open_translations(page)
     page.get_by_title('更多操作').click()
     page.once('dialog', lambda d: d.accept())
     page.get_by_role('button', name='整篇识别公式').click()
@@ -1283,7 +1292,7 @@ def test_page_scan_can_be_reviewed_and_reopened(browser_page, monkeypatch):
     page.get_by_role('button', name='保存公式', exact=True).click()
     expect(page.locator('.visionSaved pre')).to_have_text(r'$$x=k\tag{1}$$')
     page.reload()
-    page.get_by_role('button', name='双栏', exact=True).click()
+    open_translations(page)
     expect(page.locator('.pageMath')).to_contain_text('已保存公式')
     assert calls == ['image-model']
 
@@ -1337,7 +1346,7 @@ def test_pdf_vision_crop_and_persistence(browser_page):
     page.get_by_title('下一页',exact=True).click()
     expect(page.locator('.visionSaved')).to_have_count(0)
     page.reload()
-    page.get_by_role('button', name='双栏', exact=True).click()
+    open_translations(page)
     expect(page.locator('.pageMath .katex')).to_be_visible()
     assert len(received)==1
     page.get_by_text('查看公式原页').first.click()

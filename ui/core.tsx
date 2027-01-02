@@ -21,6 +21,8 @@ export type Block = {
   model?: string;
 };
 export type Mark = {
+  bookmark?: boolean;
+  bookOffset?: number;
   pdfPage?: number;
   pdfRects?: PdfBox[];
   id?: string;
@@ -92,6 +94,7 @@ export type Paper = {
   pages: string;
   abstract: string;
   collection: string;
+  bookCollection?: string;
   tags: string[];
   status: string;
   favorite: boolean;
@@ -136,6 +139,8 @@ export type Suggestion = {
 };
 export type Project = { id: string; name: string; ids: string[] };
 export type Popup = {
+  bookCollection?: string;
+  booksAdded?: () => void;
   evidence?: import("./Evidence").Anchor;
   compare?: boolean;
   capture?: import("./capture").Capture;
@@ -181,6 +186,10 @@ export const useDesk = () => useContext(Desk);
 export const fail = (e: unknown) =>
   e instanceof Error ? e.message : "操作未完成";
 export const filetypes = ".pdf,.txt,.md,.html,.htm,.docx,.epub,.equb,.mobi,.cbz";
+export const bookTypes = ".epub,.equb,.mobi,.cbz";
+export const bookFile = (filename: string) => /\.(epub|equb|mobi|cbz)$/i.test(filename);
+export const bookDoc = (paper: Paper) => paper.docs.find(d => d.part === "main" && bookFile(d.filename));
+export const onShelf = (paper: Paper) => !!bookDoc(paper);
 export async function request(path: string, data?: unknown, method?: string) {
   const form = data instanceof FormData;
   const r = await fetch("/api/" + path, {

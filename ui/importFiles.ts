@@ -1,4 +1,4 @@
-import { api, fail, type Paper, type Suggestion } from "./core";
+import { api, bookFile, fail, type Paper, type Suggestion } from "./core";
 export async function importFiles(
   files: File[],
   folder: string,
@@ -6,6 +6,7 @@ export async function importFiles(
   attachment?: { pid: string; part: string; label: string; source: string; expectedMain?: string },
   tags: string[] = [],
   project?: string,
+  bookCollection = "",
 ) {
   let count = 0,
     skip = 0,
@@ -17,7 +18,8 @@ export async function importFiles(
       busy("正在导入 " + f.name);
       const data = new FormData();
       data.append("file", f);
-      data.append("collection", folder);
+      if (bookFile(f.name)) data.append("bookCollection", bookCollection);
+      else data.append("collection", folder);
       if (project) data.append("project", project);
       for (const t of tags) data.append("tags", t);
       if (attachment) {

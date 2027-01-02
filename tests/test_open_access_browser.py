@@ -57,7 +57,7 @@ def test_open_access_to_local_pdf_needs_intake_confirmation(request, monkeypatch
     paper = page.request.post(host+'api/papers',headers={'X-Pixnix':'1'},
                               data={'title':'Optical coupling', 'doi':doi}).json()
     page.reload()
-    page.locator('.entry').filter(has_text=paper['title']).get_by_title('文献详情').click()
+    page.locator('.entry').filter(has_text=paper['title']).locator('.badges').click()
     page.locator('.detail').get_by_role('button', name='查找全文', exact=True).click()
     dialog = page.get_by_role('dialog')
     expect(dialog).to_contain_text('OpenAlex')

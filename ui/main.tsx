@@ -17,6 +17,7 @@ import {
 } from "./core";
 import Reader from "./Reader";
 import Library from "./Library";
+import { LibraryChatProvider } from "./LibraryAI";
 import type { SearchState, SearchHit } from "./FullSearch";
 import type { Card } from "./Evidence";
 import Dialogs from "./Dialogs";
@@ -151,9 +152,14 @@ function App() {
     }
   }
   useEffect(() => {
+    // Startup may already have consumed the capture and cleaned its URL.
+    // Do not let a stale navigation close the current review or reader.
+    function navigate(event: HashChangeEvent) {
+      if (event.newURL === location.href) void load();
+    }
     load();
-    window.addEventListener("hashchange", load);
-    return () => window.removeEventListener("hashchange", load);
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
   }, []);
   if (fatal)
     return (
@@ -165,7 +171,7 @@ function App() {
         </button>
       </div>
     );
-  if (loading || !cfg)
+  if (!cfg)
     return (
       <div className="center">
         <Busy text="打开文献库…" />
@@ -188,13 +194,15 @@ function App() {
         read,
       }}
     >
-      {book ? (
+      <LibraryChatProvider active={!loading}>
+      {loading ? <div className="center"><Busy text="打开文献库…"/></div> : book ? (
         <Reader key={book.id} paper={book} change={setBook}
           target={target?.pid === book.id && target.doc === location.hash.split("/")[3] ? target : undefined} />
       ) : (
         <Library searchState={search} setSearch={setSearch} locate={hit => read(hit.pid, hit.doc, hit)} />
       )}
       {modal && <Dialogs key={modal.kind} modal={modal} />}
+      </LibraryChatProvider>
       {msg && (
         <div role="status" className="toast" onClick={() => show("")}>
           {msg}

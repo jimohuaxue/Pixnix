@@ -11,7 +11,7 @@ def test_versions_and_types_in_compiled_reader(request):
         'name':'original.txt','mimeType':'text/plain','buffer':b'Original material.'}}).json()
     old = work['docs'][0]['id']
     p.reload()
-    p.locator('.entry').filter(has_text=work['title']).get_by_title('文献详情').click()
+    p.locator('.entry').filter(has_text=work['title']).locator('.badges').click()
     detail = p.locator('.detail')
     dlg = p.get_by_role('dialog')
     detail.get_by_title('编辑题录').click()

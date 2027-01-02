@@ -3,6 +3,8 @@
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from .ebooks import SUFFIXES
+
 
 def clean_path(path: str) -> str:
     parts = [p.strip() for p in path.split("/")]
@@ -24,11 +26,24 @@ def register(db, path):
 
 
 def initialize(db):
+    # v1.7 used the paper folder for books too. Transfer only that legacy field;
+    # preserve real paper folders, explicit book choices, and all document data.
+    filenames = ' OR '.join('lower(d.filename) LIKE ?' for _ in SUFFIXES)
+    params = tuple('%' + suffix for suffix in SUFFIXES)
+    legacy = f"""SELECT d.pid FROM docs d JOIN papers p ON p.id=d.pid
+                 WHERE d.part='main' AND ({filenames})
+                 AND json_type(p.meta,'$.bookCollection') IS NULL
+                 AND json_extract(p.meta,'$.collection')<>''"""
+    if db.execute(legacy, params).fetchone():
+        db.execute("""UPDATE papers SET meta=json_set(meta,'$.bookCollection',
+                      json_extract(meta,'$.collection'),'$.collection','')
+                      WHERE id IN (""" + legacy + ")", params)
     if db.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='collections'"
     ).fetchone():
         return
-    db.execute("BEGIN IMMEDIATE")
+    if not db.in_transaction:
+        db.execute("BEGIN IMMEDIATE")
     db.execute("CREATE TABLE IF NOT EXISTS collections(path TEXT PRIMARY KEY)")
     for (path,) in db.execute(
         "SELECT DISTINCT json_extract(meta,'$.collection') FROM papers"
@@ -54,6 +69,7 @@ class Move(Folder):
 class Selection(BaseModel):
     ids: list[str] = Field(min_length=1, max_length=5000)
     collection: str | None = None
+    bookCollection: str | None = None
     add: list[str] = Field(default_factory=list)
     remove: list[str] = Field(default_factory=list)
 
@@ -121,7 +137,15 @@ def routes(app, shelf):
             for pid in dict.fromkeys(item.ids):
                 paper = shelf.paper(db, pid)
                 changes = {}
+                book = any(d['part'] == 'main' and (d['filename'] or '').lower().endswith(SUFFIXES)
+                           for d in paper['docs'])
+                if item.bookCollection is not None:
+                    if item.collection is not None or not book:
+                        raise ValueError('书籍分类仅适用于电子书。')
+                    changes['bookCollection'] = item.bookCollection
                 if item.collection is not None:
+                    if book:
+                        raise ValueError('请将文献和电子书分开移动。')
                     changes["collection"] = item.collection
                 if item.add or item.remove:
                     changes["tags"] = [

@@ -5,7 +5,7 @@ from tests.test_browser import browser_page  # noqa: F401
 
 def test_mobile_navigation_replaces_paper_details(request):
     page = request.getfixturevalue('browser_page')
-    page.get_by_title('文献详情').click()
+    page.locator('.entry .byline').click()
     page.set_viewport_size({'width': 390, 'height': 740})
     detail = page.locator('.detail')
     expect(detail).to_be_visible()
@@ -15,7 +15,8 @@ def test_mobile_navigation_replaces_paper_details(request):
     expect(page.get_by_role('dialog').get_by_label('项目名称')).to_be_visible()
     page.keyboard.press('Escape')
     page.get_by_role('button', name='全部文献').click()
-    page.get_by_title('文献详情').click()
+    page.get_by_title('更多操作').click()
+    page.get_by_role('menuitem', name='文献详情').click()
     expect(detail).to_be_visible()
     expect(page.locator('.library .side')).not_to_be_visible()
 
